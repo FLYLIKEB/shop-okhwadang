@@ -138,6 +138,14 @@ export class PaymentConfirmationService {
       || payment.status !== PaymentStatus.PENDING
       || order.status !== OrderStatus.PENDING
     ) return;
+    const confirmContext = order.totalUsd != null ? { totalUsd: Number(order.totalUsd) } : {};
+    try {
+      // 공개 엔드포인트라 위조 통지가 결제를 CONFIRMING으로 잠그지 못하게, 상태 변경 전에 Eximbay로 먼저 검증한다(읽기 전용 API)
+      await this.eximbayAdapter.confirm(data, Number(order.totalAmount), orderNumber, confirmContext);
+    } catch (err) {
+      this.logger.warn(`Eximbay status notification rejected: order=${orderNumber}, ${(err as Error).message}`);
+      return;
+    }
     try {
       await this.confirmOwnedPayment(
         { orderId: Number(order.id), paymentKey: data, amount: Number(order.totalAmount) },

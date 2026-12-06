@@ -1520,10 +1520,11 @@ describe('PaymentConfirmationService', () => {
       }
     });
 
-    it('검증 실패는 삼키고 로그만 남긴다 (Eximbay에는 수신 응답)', async () => {
-      const { service, eximbayGateway } = setup();
+    it('위조 통지(검증 실패)는 결제를 CONFIRMING으로 잠그지 않는다', async () => {
+      const { service, eximbayGateway, manager } = setup();
       (eximbayGateway.confirm as jest.Mock).mockRejectedValue(new Error('verify failed'));
       await expect(service.confirmFromEximbayStatus(statusData)).resolves.toBeUndefined();
+      expect(manager.update).not.toHaveBeenCalled();
     });
   });
 });
