@@ -1,5 +1,17 @@
 import type { Category } from '@/lib/api';
 
+export function findCategoryPath(categories: Category[], id: number | undefined): Category[] {
+  if (id === undefined) return [];
+  for (const category of categories) {
+    if (Number(category.id) === id) return [category];
+    if (category.children?.length) {
+      const path = findCategoryPath(category.children, id);
+      if (path.length) return [category, ...path];
+    }
+  }
+  return [];
+}
+
 export function selectCategoriesFromTree(
   categories: Category[],
   selectedIds: number[] = [],

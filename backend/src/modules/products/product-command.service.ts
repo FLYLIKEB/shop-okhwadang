@@ -2,6 +2,7 @@ import {
   ConflictException,
   BadRequestException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, ObjectLiteral, Repository } from 'typeorm';
@@ -10,8 +11,8 @@ import { ProductImage } from './entities/product-image.entity';
 import { ProductDetailImage } from './entities/product-detail-image.entity';
 import { ProductOption } from './entities/product-option.entity';
 import { ProductAttribute } from './entities/product-attribute.entity';
-import { CreateProductDto, ProductOptionInputDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto, UpdateProductOptionInputDto } from './dto/update-product.dto';
 import { SetProductAttributeItemDto } from './dto/product-attribute.dto';
 import { RestockAlertsService } from '../restock-alerts/restock-alerts.service';
 import { CacheService } from '../cache/cache.service';
@@ -94,7 +95,7 @@ export class ProductCommandService {
         }
 
         if (options !== undefined) {
-          await this.syncProductOptions(manager, saved.id, options);
+          await this.syncProductOptions(manager, saved.id, options, []);
         }
 
         if (attributes !== undefined) {
@@ -112,19 +113,28 @@ export class ProductCommandService {
   }
 
   async update(id: number, dto: UpdateProductDto): Promise<Product> {
-    const { images, detailImages, options, attributes, ...productData } = dto;
-    const product = await this.findById(id);
-    const previousStock = product.stock;
+    const { images, detailImages, options, attributes, expectedStock, ...productData } = dto;
+    // Transformed DTOs can have own undefined properties. PATCH treats them as absent, not null.
+    for (const key of Object.keys(productData) as (keyof typeof productData)[]) {
+      if (productData[key] === undefined) delete productData[key];
+    }
     if (typeof productData.sku === 'string' && productData.sku.trim() === '') productData.sku = null;
-    Object.assign(product, productData);
-    if (dto.priceUsd === null) product.salePriceUsd = null;
-    this.assertUsdPrices(product);
-    this.normalizePreOrder(product);
-    let optionRestocks: { id: number; previousStock: number; nextStock: number }[] = [];
+    if (productData.priceUsd === null) productData.salePriceUsd = null;
 
     try {
-      const saved = await this.dataSource.transaction(async (manager: EntityManager) => {
-        const updatedProduct = await manager.save(product);
+      const { saved, previousStock, optionRestocks } = await this.dataSource.transaction(async (manager: EntityManager) => {
+        // Checkout locks product before option. Compare the editor's snapshot only after obtaining the lock.
+        const product = await manager.findOne(Product, { where: { id }, lock: { mode: 'pessimistic_write' } });
+        if (!product) throw new NotFoundException('상품을 찾을 수 없습니다.');
+        if (productData.stock !== undefined) this.assertExpectedStock(product.stock, expectedStock);
+        const merged = { ...product, ...productData };
+        this.assertUsdPrices(merged);
+        this.normalizePreOrder(merged);
+        if (productData.isPreOrder !== undefined || productData.preOrderShippingDate !== undefined) {
+          productData.preOrderShippingDate = merged.preOrderShippingDate;
+        }
+        const hasProductPatch = Object.keys(productData).length > 0;
+        if (hasProductPatch) await manager.update(Product, id, productData);
 
         if (images !== undefined) {
           await this.upsertMediaEntities({
@@ -161,15 +171,16 @@ export class ProductCommandService {
           });
         }
 
-        if (options !== undefined) {
-          optionRestocks = await this.syncProductOptions(manager, id, options);
-        }
+        const optionRestocks = options === undefined ? [] : await this.syncProductOptions(manager, id, options,
+          await manager.find(ProductOption, { where: { productId: id }, lock: { mode: 'pessimistic_write' }, order: { id: 'ASC' } }),
+        );
 
         if (attributes !== undefined) {
           await this.syncProductAttributes(manager, id, attributes);
         }
 
-        return updatedProduct;
+        const saved = hasProductPatch ? await manager.findOneByOrFail(Product, { id }) : product;
+        return { saved, previousStock: product.stock, optionRestocks };
       });
 
       await this.invalidateProductCache();
@@ -192,6 +203,12 @@ export class ProductCommandService {
     } catch (err) {
       this.rethrowIfDuplicateKey(err);
       throw err;
+    }
+  }
+
+  private assertExpectedStock(current: number, expected?: number): void {
+    if (expected !== undefined && current !== expected) {
+      throw new ConflictException('재고가 변경되었습니다. 새로고침 후 현재 재고를 확인해 주세요.');
     }
   }
 
@@ -275,17 +292,17 @@ export class ProductCommandService {
   private async syncProductOptions(
     manager: EntityManager,
     productId: number,
-    options: ProductOptionInputDto[],
+    options: UpdateProductOptionInputDto[],
+    existing: ProductOption[],
   ): Promise<{ id: number; previousStock: number; nextStock: number }[]> {
-    const existing = await manager.find(ProductOption, { where: { productId } });
     const existingByKey = new Map(existing.map((option) => [`${option.name}\u0000${option.value}`, option]));
     const existingById = new Map(existing.map((option) => [Number(option.id), option]));
     const matchedIds = new Set<number>();
     const inputKeys = new Set<string>();
-    const toSave: ProductOption[] = [];
+    const newOptions: ProductOption[] = [];
     const restocks: { id: number; previousStock: number; nextStock: number }[] = [];
 
-    options.forEach((input, index) => {
+    for (const [index, input] of options.entries()) {
       const key = `${input.name}\u0000${input.value}`;
       if (inputKeys.has(key)) {
         throw new BadRequestException('중복된 상품 옵션입니다.');
@@ -297,33 +314,29 @@ export class ProductCommandService {
       if (input.id !== undefined && !matched) {
         throw new BadRequestException('해당 상품에 속하지 않는 옵션 ID입니다.');
       }
+      const fields = {
+        name: input.name, value: input.value,
+        priceAdjustment: input.priceAdjustment ?? 0, sortOrder: input.sortOrder ?? index,
+      };
       if (matched) {
         const matchedId = Number(matched.id);
         if (matchedIds.has(matchedId)) {
           throw new BadRequestException('중복된 상품 옵션 ID입니다.');
         }
         matchedIds.add(matchedId);
-        const nextStock = input.stock ?? 0;
-        if (matched.stock <= 0 && nextStock > 0) {
-          restocks.push({ id: matchedId, previousStock: matched.stock, nextStock });
+        if (input.stock != null) {
+          this.assertExpectedStock(matched.stock, input.expectedStock);
+          if (matched.stock <= 0 && input.stock > 0) {
+            restocks.push({ id: matchedId, previousStock: matched.stock, nextStock: input.stock });
+          }
         }
-        matched.name = input.name;
-        matched.value = input.value;
-        matched.priceAdjustment = input.priceAdjustment ?? 0;
-        matched.stock = input.stock ?? 0;
-        matched.sortOrder = input.sortOrder ?? index;
-        toSave.push(matched);
-        return;
+        await manager.update(ProductOption, matched.id, {
+          ...fields, ...(input.stock == null ? {} : { stock: input.stock }),
+        });
+      } else {
+        newOptions.push(manager.create(ProductOption, { productId, ...fields, stock: input.stock ?? 0 }));
       }
-      toSave.push(manager.create(ProductOption, {
-        productId,
-        name: input.name,
-        value: input.value,
-        priceAdjustment: input.priceAdjustment ?? 0,
-        stock: input.stock ?? 0,
-        sortOrder: input.sortOrder ?? index,
-      }));
-    });
+    }
 
     const removedIds = existing.filter((option) => !matchedIds.has(Number(option.id))).map((option) => option.id);
     if (removedIds.length > 0) {
@@ -336,8 +349,8 @@ export class ProductCommandService {
         throw error;
       }
     }
-    if (toSave.length > 0) {
-      await manager.save(ProductOption, toSave);
+    if (newOptions.length > 0) {
+      await manager.save(ProductOption, newOptions);
     }
     return restocks;
   }

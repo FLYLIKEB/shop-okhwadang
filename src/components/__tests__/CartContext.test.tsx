@@ -306,7 +306,7 @@ describe('CartContext', () => {
     expect(JSON.parse(localStorage.getItem('guest_cart') ?? '[]')).toHaveLength(2);
   });
 
-  it('updateQuantity applies optimistic update', async () => {
+  it('updates the member cart badge and total when the line quantity changes', async () => {
     const user = userEvent.setup();
     vi.mocked(cartApi.getList).mockResolvedValue(mockCartResponse);
     vi.mocked(cartApi.updateQuantity).mockResolvedValue({ ...mockCartItem, quantity: 5, subtotal: 75000 });
@@ -319,9 +319,11 @@ describe('CartContext', () => {
       makeAuthValue({ isAuthenticated: true, user: { id: 1, email: 'a@b.com', name: 'Test', role: 'user' } }),
     );
 
-    await waitFor(() => expect(cartApi.getList).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('2'));
 
     await user.click(screen.getByRole('button', { name: 'update' }));
+    expect(screen.getByTestId('count')).toHaveTextContent('5');
+    expect(screen.getByTestId('total')).toHaveTextContent('75000');
 
     await waitFor(() => {
       expect(cartApi.updateQuantity).toHaveBeenCalledWith(

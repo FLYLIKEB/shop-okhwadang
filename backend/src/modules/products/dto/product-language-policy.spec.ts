@@ -29,6 +29,17 @@ describe('product language policy DTOs', () => {
     await expect(validationPipe.transform({ ...base, options: [{ name: '크기', value: '소', stock: 1.5 }] }, { type: 'body', metatype })).rejects.toThrow(BadRequestException);
   });
 
+  it('accepts optional product and option stock preconditions only as nonnegative integers', async () => {
+    const body = { type: 'body' as const, metatype: UpdateProductDto };
+    const option = { id: 1, name: 'size', value: 'small', stock: 1 };
+    const valid = { stock: 2, expectedStock: 0, options: [{ ...option, expectedStock: 3 }] };
+    await expect(validationPipe.transform(valid, body)).resolves.toMatchObject(valid);
+    for (const expectedStock of [-1, 1.5, null, '3']) {
+      await expect(validationPipe.transform({ stock: 2, expectedStock }, body)).rejects.toThrow(BadRequestException);
+      await expect(validationPipe.transform({ options: [{ ...option, expectedStock }] }, body)).rejects.toThrow(BadRequestException);
+    }
+  });
+
   it('allows clearing nullable update fields and omitting all other fields', async () => {
     const payload = { categoryId: null, salePrice: null, sku: null, description: null, noticeInfo: null };
     await expect(validationPipe.transform(payload, { type: 'body', metatype: UpdateProductDto })).resolves.toEqual(payload);

@@ -12,8 +12,8 @@ export default defineConfig({
     pool: 'forks',
     maxWorkers: 1,
     fileParallelism: false,
-    // .omx contains local audit probes that assert historical bugs; maintained regressions live in src.
-    exclude: ['backend/**', 'node_modules/**', '.next/**', '.claude/**', '.codex/**', '.omx/**', '.worktrees/**'],
+    // .local/okhwadang contains local audit probes that assert historical bugs; maintained regressions live in src.
+    exclude: ['backend/**', 'node_modules/**', '.next/**', '.claude/**', '.codex/**', '.local/okhwadang/**', '.worktrees/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov', 'json-summary'],

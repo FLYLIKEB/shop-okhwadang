@@ -48,6 +48,37 @@ describe('ProductFormPage', () => {
     detailImages: [], noticeInfo: null,
   };
 
+  it('does not send stale product or renamed option inventory, even if the product props refresh', async () => {
+    const { adminProductsApi } = await import('@/lib/api');
+    const { container, rerender } = render(<ProductFormPage mode="edit" product={existingProduct} />);
+    rerender(<ProductFormPage mode="edit" product={{ ...existingProduct, stock: 0, options: [{ ...existingProduct.options[0], stock: 0 }] }} />);
+    fireEvent.change(screen.getByDisplayValue('Small'), { target: { value: 'Large' } });
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(adminProductsApi.update).toHaveBeenCalled());
+    const [, payload] = vi.mocked(adminProductsApi.update).mock.calls[0];
+    expect(payload).not.toHaveProperty('stock');
+    expect(payload.options?.[0]).toMatchObject({ id: 81, value: 'Large' });
+    expect(payload.options?.[0]).not.toHaveProperty('stock');
+  });
+
+  it('sends original stock for deliberate absolute edits and no precondition for a new option', async () => {
+    const { adminProductsApi } = await import('@/lib/api');
+    const { container } = render(<ProductFormPage mode="edit" product={{ ...existingProduct, options: [{ ...existingProduct.options[0], stock: 6 }] }} />);
+    fireEvent.change(screen.getByLabelText(localMessage('admin.productForm.stock')), { target: { value: '0' } });
+    fireEvent.change(screen.getByDisplayValue('6'), { target: { value: '2' } });
+    fireEvent.click(screen.getByText(localMessage('adminEnglish.addOption')));
+    fireEvent.change(screen.getAllByPlaceholderText(localMessage('adminEnglish.eGColor'))[1], { target: { value: 'Size' } });
+    fireEvent.change(screen.getAllByPlaceholderText(localMessage('adminEnglish.eGRed'))[1], { target: { value: 'Medium' } });
+    fireEvent.change(screen.getAllByRole('spinbutton').at(-1)!, { target: { value: '9' } });
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(adminProductsApi.update).toHaveBeenCalled());
+    const [, payload] = vi.mocked(adminProductsApi.update).mock.calls[0];
+    expect(payload).toMatchObject({ stock: 0, expectedStock: 1, options: [
+      { id: 81, stock: 2, expectedStock: 6 }, { value: 'Medium', stock: 9 },
+    ] });
+    expect(payload.options?.[1]).not.toHaveProperty('expectedStock');
+  });
+
   it('saves directly entered USD cents on create', async () => {
     const { adminProductsApi } = await import('@/lib/api');
     const { container } = render(<ProductFormPage mode="create" />);
@@ -70,6 +101,9 @@ describe('ProductFormPage', () => {
     }
     fireEvent.submit(container.querySelector('form')!);
     await waitFor(() => expect(adminProductsApi.update).toHaveBeenCalledWith(41, expect.objectContaining({ priceUsd: null, salePriceUsd: null })));
+    const [, payload] = vi.mocked(adminProductsApi.update).mock.calls[0];
+    expect(payload).not.toHaveProperty('stock');
+    expect(payload.options).toBeUndefined();
   });
 
   it('clears the English discount while keeping the USD base', async () => {

@@ -1,0 +1,4 @@
+interface:
+  display_name: "옥화당 조사 5 재검증"
+  short_description: "수정된 결함과 주변 기능을 재검증하고 결과를 갱신합니다"
+  default_prompt: "$okhwadang-audit-retest 옥화당에서 수정된 결함을 재검증해줘."

@@ -5,7 +5,6 @@ type ToastLocale = Locale | string;
 const ENGLISH_TOAST_MESSAGES = {
   loginSuccess: 'Logged in successfully.',
   logoutSuccess: 'Logged out successfully.',
-  registerSuccess: 'Sign-up complete. Please log in.',
   cartQuantityUpdateError: 'Failed to update quantity.',
   cartItemDeleteError: 'Failed to remove the cart item. Please try again.',
   cartLoadError: 'Failed to load cart product information. Please try again.',

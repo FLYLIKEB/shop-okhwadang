@@ -21,6 +21,12 @@ export const authApi = {
     apiClient.post<AuthTokenResponse>('/auth/login', { email, password }),
   register: (email: string, password: string, name: string) =>
     apiClient.post<AuthTokenResponse>('/auth/register', { email, password, name }),
+  verifyEmail: (token: string) =>
+    apiClient.post<{ message: string }>('/auth/verify-email', { token }, { skipAuthRefresh: true }),
+  forgotPassword: (email: string) =>
+    apiClient.post<{ message: string }>('/auth/forgot-password', { email }, { skipAuthRefresh: true }),
+  resetPassword: (token: string, newPassword: string) =>
+    apiClient.post<{ message: string }>('/auth/reset-password', { token, newPassword }, { skipAuthRefresh: true }),
   me: () => apiClient.get<AuthUser>('/auth/me'),
   profile: () => apiClient.get<AuthUser>('/auth/profile'),
   refresh: () =>

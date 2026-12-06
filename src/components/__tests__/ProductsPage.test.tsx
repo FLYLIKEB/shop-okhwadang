@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockPush = vi.fn();
 const mockLocaleAwarePush = vi.fn();
 let mockPathname = '/products';
+let mockSearch = '';
 
 vi.mock('@/hooks/useUrlModal', async () => {
   const { useState } = await import('react');
@@ -13,7 +14,7 @@ vi.mock('@/hooks/useUrlModal', async () => {
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockSearch),
   usePathname: () => '/products',
 }));
 
@@ -165,6 +166,19 @@ describe('Pagination', () => {
 });
 
 describe('MobileFilterBar', () => {
+  const categories = [{
+    id: 1, name: 'Teapots', slug: 'teapots', imageUrl: null, parentId: null,
+    children: [{
+      id: 2, name: 'Clay', slug: 'clay', imageUrl: null, parentId: 1,
+      children: [{ id: 3, name: 'Red clay', slug: 'red', imageUrl: null, parentId: 2 }],
+    }],
+  }];
+
+  beforeEach(() => {
+    mockSearch = '';
+    mockPush.mockClear();
+  });
+
   it('renders plain category navigation without a card surface', async () => {
     const { default: MobileFilterBar } = await import('@/components/shared/filters/MobileFilterBar');
 
@@ -178,14 +192,30 @@ describe('MobileFilterBar', () => {
 
   it('opens one shared filter panel and preserves category query navigation', async () => {
     const { default: MobileFilterBar } = await import('@/components/shared/filters/MobileFilterBar');
-    render(<MobileFilterBar categories={[{ id: 1, name: 'Teapots', slug: 'teapots', description: null, imageUrl: null, parentId: null, children: [] }]} filterGroups={[]} />);
+    render(<MobileFilterBar categories={categories} filterGroups={[]} />);
     await userEvent.click(screen.getByRole('button', { name: '필터 열기' }));
     const panel = screen.getByRole('complementary', { name: '상품 필터' });
     expect(panel).toBeInTheDocument();
     await userEvent.click(within(panel).getByRole('button', { name: '카테고리' }));
     await userEvent.click(within(panel).getByRole('button', { name: 'Teapots' }));
     expect(mockPush).toHaveBeenCalledWith('/products?categoryId=1');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Clay' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/products?categoryId=2');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Red clay' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/products?categoryId=3');
     await userEvent.click(screen.getByRole('button', { name: '필터 닫기' }));
     expect(screen.queryByRole('complementary', { name: '상품 필터' })).toBeNull();
+  });
+
+  it('shows the active root and opens the path to a deep-linked third-level category', async () => {
+    mockSearch = 'categoryId=3';
+    const { default: MobileFilterBar } = await import('@/components/shared/filters/MobileFilterBar');
+    render(<MobileFilterBar categories={categories} filterGroups={[]} />);
+    expect(screen.getByRole('button', { name: 'Teapots', pressed: true })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '필터 열기' }));
+    const panel = within(screen.getByRole('complementary', { name: '상품 필터' }));
+    expect(panel.getByRole('button', { name: 'Teapots', expanded: true })).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: 'Clay', expanded: true })).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: 'Red clay', pressed: true })).toBeInTheDocument();
   });
 });

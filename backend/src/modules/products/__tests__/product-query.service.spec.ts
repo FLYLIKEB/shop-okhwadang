@@ -297,17 +297,36 @@ describe('ProductQueryService', () => {
   });
 
   describe('findAll - 카테고리 트리', () => {
-    it('categoryId 지정 시 자식 카테고리 ID 까지 조건에 포함', async () => {
+    it('returns products under the root, including grandchildren but not a neighboring tree', async () => {
       categoryRepo.find.mockResolvedValue([
-        { id: 11, parentId: 1 } as Category,
-        { id: 12, parentId: 1 } as Category,
-      ]);
-      qb.getManyAndCount.mockResolvedValue([[], 0]);
+        { id: 1, parentId: null }, { id: 111, parentId: 11 }, { id: 11, parentId: 1 },
+        { id: 12, parentId: 1 }, { id: 2, parentId: null }, { id: 21, parentId: 2 },
+      ] as Category[]);
+      const products = [1, 11, 111, 21].map((categoryId) => ({ id: categoryId, categoryId }));
+      qb.getManyAndCount.mockImplementation(() => {
+        const [, { categoryIds }] = qb.andWhere.mock.calls.find(([clause]) =>
+          clause === 'product.categoryId IN (:...categoryIds)',
+        )!;
+        const items = products.filter((product) => categoryIds.includes(product.categoryId));
+        return [items, items.length];
+      });
 
+      const result = await service.findAll({ categoryId: 1, locale: 'en' });
+
+      expect(result.items.map((product) => product.id)).toEqual([1, 11, 111]);
+      expect(result.total).toBe(3);
+      expect(categoryRepo.find).toHaveBeenCalledTimes(1);
+      expect(categoryRepo.find).toHaveBeenCalledWith({ select: ['id', 'parentId'] });
+      expect(qb.andWhere).toHaveBeenCalledWith('product.status = :status', { status: ProductStatus.ACTIVE });
+      expect(qb.andWhere).toHaveBeenCalledWith('(product.category_id IS NULL OR category.is_active = :categoryActive)', { categoryActive: true });
+      expect(qb.andWhere).toHaveBeenCalledWith('product.isVisibleEn = :localeVisible', { localeVisible: true });
+    });
+
+    it('deduplicates a malformed cycle', async () => {
+      categoryRepo.find.mockResolvedValue([{ id: 1, parentId: 2 }, { id: 2, parentId: 1 }] as Category[]);
       await service.findAll({ categoryId: 1 });
-
       expect(qb.andWhere).toHaveBeenCalledWith('product.categoryId IN (:...categoryIds)', {
-        categoryIds: [1, 11, 12],
+        categoryIds: [1, 2],
       });
     });
   });

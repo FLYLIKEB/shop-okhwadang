@@ -108,6 +108,7 @@ describe('RegisterForm', () => {
     await user.click(screen.getByRole('button', { name: "Sign Up" }));
 
     await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('인증 메일');
       expect(mockRegister).toHaveBeenCalledWith('test@example.com', 'password1!', '홍길동');
     });
   });

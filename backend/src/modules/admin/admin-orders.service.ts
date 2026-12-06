@@ -107,12 +107,11 @@ export class AdminOrdersService {
       where: { orderId },
       relations: ['order'],
     });
-    const isCancelledConfirmationRecovery =
+    const isCancelledRefundRecovery =
       currentStatus === OrderStatus.CANCELLED &&
       nextStatus === OrderStatus.REFUNDED &&
-      payment?.status === PaymentStatus.CONFIRMED &&
-      this.isGatewayConfirmationReconciliation(payment);
-    if (!isCancelledConfirmationRecovery) {
+      (this.isConfirmedRefundCandidate(payment) || this.isGatewayRefundReconciliation(payment));
+    if (!isCancelledRefundRecovery) {
       assertOrderStatusTransition(currentStatus, nextStatus);
     }
 
@@ -133,6 +132,31 @@ export class AdminOrdersService {
       manager: EntityManager,
       syncPayment?: () => Promise<void>,
     ): Promise<void> => {
+      if (isCancelledRefundRecovery) {
+        // Cancellation already restored stock, coupons and points. Only reconcile the two rows.
+        const lockedOrder = await manager.findOne(Order, {
+          where: { id: orderId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (lockedOrder?.status !== OrderStatus.CANCELLED) {
+          throw new BadRequestException('주문 상태가 변경되었습니다. 새로고침 후 다시 시도해주세요.');
+        }
+        const lockedPayment = await manager.findOne(Payment, {
+          where: { orderId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (syncPayment) {
+          if (!this.isConfirmedRefundCandidate(lockedPayment)) {
+            throw new BadRequestException('결제 상태가 변경되었습니다. 새로고침 후 다시 시도해주세요.');
+          }
+          await syncPayment();
+        } else if (!this.isGatewayRefundReconciliation(lockedPayment)) {
+          throw new BadRequestException('결제 상태가 변경되었습니다. 새로고침 후 다시 시도해주세요.');
+        }
+        await manager.update(Order, orderId, { status: nextStatus });
+        return;
+      }
+
       if (this.shouldRestoreStockAndPoints(currentStatus, nextStatus)) {
         const recovery = await runFirstTerminalTransitionRecovery(manager, {
           orderId,
@@ -146,9 +170,7 @@ export class AdminOrdersService {
               }
             : undefined,
           applyMutations: async (lockedOrder) => {
-            if (!isCancelledConfirmationRecovery) {
-              assertOrderStatusTransition(lockedOrder.status, nextStatus);
-            }
+            assertOrderStatusTransition(lockedOrder.status, nextStatus);
             await manager.update(Order, orderId, { status: nextStatus });
             await this.syncShippingStatus(manager, orderId, nextStatus);
             return true;
@@ -398,6 +420,10 @@ export class AdminOrdersService {
       (this.hasGatewayReconciliationMarker(payment, 'gatewayConfirmationSucceeded') ||
         this.hasGatewayReconciliationMarker(payment, 'gatewayConfirmationDuplicateLike'))
     );
+  }
+
+  private isConfirmedRefundCandidate(payment: Payment | null): boolean {
+    return payment?.status === PaymentStatus.CONFIRMED && this.isGatewayConfirmationReconciliation(payment);
   }
 
   private isGatewayCancellationReconciliation(payment: Payment | null): boolean {

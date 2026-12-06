@@ -41,7 +41,7 @@ Usage:
   bash scripts/setup-codex-vibe.sh --check
   bash scripts/setup-codex-vibe.sh --no-check
   bash scripts/setup-codex-vibe.sh --print-env
-  bash scripts/setup-codex-vibe.sh omc ask codex "hello"
+  bash scripts/setup-codex-vibe.sh codex exec "hello"
 
 Behavior:
   1) Reads .env.codex.vibe.local
@@ -234,6 +234,6 @@ if [ $# -gt 0 ]; then
 fi
 
 echo -e "${GREEN}다음 중 하나를 실행하세요:${NC}"
-echo "  bash scripts/setup-codex-vibe.sh omc ask codex \"테스트 프롬프트\""
+echo "  bash scripts/setup-codex-vibe.sh codex exec \"테스트 프롬프트\""
 echo '  eval "$(bash scripts/setup-codex-vibe.sh --print-env | sed -n '\''/^export /p'\'')"'
-echo "  omc ask codex \"테스트 프롬프트\""
+echo "  codex exec \"테스트 프롬프트\""

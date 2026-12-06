@@ -60,7 +60,9 @@ export interface CreateProductData {
   }>;
 }
 
-export type UpdateProductData = Omit<Partial<CreateProductData>, 'description' | 'shortDescription' | 'salePrice' | 'sku' | 'nameEn' | 'descriptionEn'> & {
+export type UpdateProductData = Omit<Partial<CreateProductData>, 'description' | 'shortDescription' | 'salePrice' | 'sku' | 'nameEn' | 'descriptionEn' | 'options'> & {
+  expectedStock?: number;
+  options?: Array<NonNullable<CreateProductData['options']>[number] & { expectedStock?: number }>;
   description?: string | null;
   shortDescription?: string | null;
   salePrice?: number | null;

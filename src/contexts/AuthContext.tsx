@@ -169,7 +169,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (email: string, password: string, name: string) => {
     await authApi.register(email, password, name);
-    toast.success(toastMessage('registerSuccess'));
   }, []);
 
   const loginWithKakao = useCallback(() => {

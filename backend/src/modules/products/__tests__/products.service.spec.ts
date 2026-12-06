@@ -52,6 +52,9 @@ const mockRepository = {
 };
 
 const mockManager = {
+  findOne: jest.fn(),
+  findOneByOrFail: jest.fn(),
+  update: jest.fn(),
   create: jest.fn(),
   save: jest.fn(),
   delete: jest.fn(),
@@ -344,9 +347,9 @@ describe('ProductsService', () => {
         descriptionEn: null,
         shortDescriptionEn: null,
       } as unknown as Product;
-      mockRepository.findOne.mockResolvedValue(existing);
+      mockManager.findOne.mockResolvedValue(existing);
       const updated = { ...existing, nameEn: 'Updated English Name' };
-      mockManager.save.mockResolvedValue(updated);
+      mockManager.findOneByOrFail.mockResolvedValue(updated);
 
       const result = await service.update(1, { nameEn: 'Updated English Name' });
 

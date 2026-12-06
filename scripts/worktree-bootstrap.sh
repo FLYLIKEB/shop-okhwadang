@@ -10,13 +10,13 @@ NC='\033[0m'
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$PROJECT_ROOT/backend"
-CACHE_DIR="$PROJECT_ROOT/.omx/bootstrap-cache"
+CACHE_DIR="$PROJECT_ROOT/.local/okhwadang/bootstrap-cache"
 SHARED_CONFIG_DIR="${OKHWADANG_DEV_CONFIG_DIR:-$HOME/.config/okhwadang/dev}"
 SHARED_ROOT_DIR="$SHARED_CONFIG_DIR/root"
 SHARED_BACKEND_DIR="$SHARED_CONFIG_DIR/backend"
 SHARED_BACKEND_KEYS_DIR="$SHARED_BACKEND_DIR/keys"
 VENV_DIR="$PROJECT_ROOT/scripts/venv"
-SENTINEL_FILE="$PROJECT_ROOT/.omx/.worktree_bootstrap_done"
+SENTINEL_FILE="$PROJECT_ROOT/.local/okhwadang/.worktree_bootstrap_done"
 
 RUN_VERIFY="false"
 

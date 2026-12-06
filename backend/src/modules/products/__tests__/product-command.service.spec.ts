@@ -24,6 +24,9 @@ function createRepoMock<T extends ObjectLiteral>(): RepoMock<T> {
 }
 
 interface ManagerMock {
+  findOne: jest.Mock;
+  findOneByOrFail: jest.Mock;
+  update: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
   delete: jest.Mock;
@@ -48,6 +51,9 @@ describe('ProductCommandService', () => {
       processProductRestock: jest.fn().mockResolvedValue(undefined),
     };
     manager = {
+      findOne: jest.fn(),
+      findOneByOrFail: jest.fn().mockResolvedValue({}),
+      update: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
       delete: jest.fn().mockResolvedValue(undefined),
@@ -83,15 +89,15 @@ describe('ProductCommandService', () => {
       manager.save.mockImplementation(async (input) => input);
       const saved = await service.create({ name: 'p', slug: 'p', price: 100, isPreOrder: true, preOrderShippingDate: '2026-12-01' });
       expect(saved).toMatchObject({ isPreOrder: true, preOrderShippingDate: '2026-12-01' });
-      productRepo.findOne.mockResolvedValue(saved);
-      const updated = await service.update(1, { isPreOrder: false });
-      expect(updated).toMatchObject({ isPreOrder: false, preOrderShippingDate: null });
+      manager.findOne.mockResolvedValue(saved);
+      await service.update(1, { isPreOrder: false });
+      expect(manager.update).toHaveBeenCalledWith(Product, 1, { isPreOrder: false, preOrderShippingDate: null });
     });
 
     it('validates partial updates against existing pre-order terms', async () => {
-      productRepo.findOne.mockResolvedValue({ id: 1, isPreOrder: true, preOrderShippingDate: '2026-12-01' } as Product);
-      manager.save.mockImplementation(async (input) => input);
-      expect(await service.update(1, { name: 'updated' })).toMatchObject({ isPreOrder: true, preOrderShippingDate: '2026-12-01' });
+      manager.findOne.mockResolvedValue({ id: 1, isPreOrder: true, preOrderShippingDate: '2026-12-01' } as Product);
+      await service.update(1, { name: 'updated' });
+      expect(manager.update).toHaveBeenCalledWith(Product, 1, { name: 'updated' });
       await expect(service.update(1, { preOrderShippingDate: null })).rejects.toThrow(BadRequestException);
     });
   });
@@ -218,27 +224,64 @@ describe('ProductCommandService', () => {
   });
 
   describe('update', () => {
+    it('patches metadata without stock after a sale, including an option matched by its legacy key', async () => {
+      const productRow = { id: 1, stock: 7, name: 'old' };
+      const optionRow = { id: 11, name: 'size', value: 'small', stock: 3 };
+      manager.findOne.mockResolvedValue({ ...productRow });
+      manager.find.mockResolvedValue([{ ...optionRow }]);
+      manager.update.mockImplementation(async (entity, _id, patch) => Object.assign(entity === Product ? productRow : optionRow, patch));
+      manager.findOneByOrFail.mockResolvedValue(productRow);
+      const saved = await service.update(1, { name: 'new', options: [{ name: 'size', value: 'small', priceAdjustment: 42 }] });
+      expect(saved).toMatchObject({ name: 'new', stock: 7 });
+      expect(optionRow).toMatchObject({ priceAdjustment: 42, stock: 3 });
+      for (const [, , patch] of manager.update.mock.calls) expect(patch).not.toHaveProperty('stock');
+      expect(manager.save).not.toHaveBeenCalled();
+      expect(restockAlerts.processProductRestock).not.toHaveBeenCalled();
+    });
+
+    it.each(['product', 'option'])('rejects a stale %s stock edit instead of restoring units sold', async (kind) => {
+      const option = { id: 11, name: 'size', value: 'small' };
+      manager.findOne.mockResolvedValue({ id: 1, stock: 7 });
+      manager.find.mockResolvedValue([{ ...option, stock: 7 }]);
+      const edit = { stock: 12, expectedStock: 10 }; // Three units sold since the form opened.
+      await expect(service.update(1, kind === 'product' ? edit : { options: [{ ...option, ...edit }] })).rejects.toThrow(ConflictException);
+      expect(manager.findOne).toHaveBeenCalledWith(Product, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+      if (kind === 'option') expect(manager.find).toHaveBeenCalledWith(ProductOption, expect.objectContaining({ lock: { mode: 'pessimistic_write' } }));
+      expect(manager.update).not.toHaveBeenCalled();
+      expect(cacheService.delPattern).not.toHaveBeenCalled();
+      expect(restockAlerts.processProductRestock).not.toHaveBeenCalled();
+    });
+
+    it('applies absolute edits when both locked stocks match the expected quantities', async () => {
+      const option = { id: 11, name: 'size', value: 'small' };
+      manager.findOne.mockResolvedValue({ id: 1, stock: 7 });
+      manager.find.mockResolvedValue([{ ...option, stock: 3 }]);
+      await service.update(1, { stock: 0, expectedStock: 7, options: [{ ...option, stock: 2, expectedStock: 3 }] });
+      expect(manager.update).toHaveBeenCalledWith(Product, 1, { stock: 0 });
+      expect(manager.update).toHaveBeenCalledWith(ProductOption, 11, { name: 'size', value: 'small', stock: 2, priceAdjustment: 0, sortOrder: 0 });
+    });
+
     it('normalizes an explicit empty SKU to null without changing nonblank SKUs', async () => {
-      productRepo.findOne.mockResolvedValue({ id: 1, stock: 0, sku: 'old' } as Product);
+      manager.findOne.mockResolvedValue({ id: 1, stock: 0, sku: 'old' } as Product);
       await service.update(1, { sku: '' });
-      expect(manager.save).toHaveBeenCalledWith(expect.objectContaining({ sku: null }));
-      manager.save.mockClear();
+      expect(manager.update).toHaveBeenCalledWith(Product, 1, { sku: null });
+      manager.update.mockClear();
       await service.update(1, { sku: ' keep ' });
-      expect(manager.save).toHaveBeenCalledWith(expect.objectContaining({ sku: ' keep ' }));
+      expect(manager.update).toHaveBeenCalledWith(Product, 1, { sku: ' keep ' });
     });
     it.each([
       [{ id: 99, name: 'other', value: 'value' }],
       [{ id: 11, name: 'first', value: 'value' }, { id: 11, name: 'second', value: 'value' }],
       [{ name: 'same', value: 'value' }, { name: 'same', value: 'value' }],
     ])('rejects foreign or duplicate option identities: %j', async (...options) => {
-      productRepo.findOne.mockResolvedValue({ id: 1, stock: 0 } as Product);
+      manager.findOne.mockResolvedValue({ id: 1, stock: 0 } as Product);
       manager.find.mockResolvedValue([{ id: 11, productId: 1, name: 'old', value: 'value', stock: 0 }]);
       await expect(service.update(1, { options })).rejects.toThrow(BadRequestException);
       expect(restockAlerts.processProductRestock).not.toHaveBeenCalled();
     });
 
     it('dispatches only option zero-to-positive transitions after the transaction commits', async () => {
-      productRepo.findOne.mockResolvedValue({ id: 1, stock: 5 } as Product);
+      manager.findOne.mockResolvedValue({ id: 1, stock: 5 } as Product);
       manager.find.mockResolvedValue([
         { id: 11, productId: 1, name: 'size', value: 'small', stock: 0 },
         { id: 12, productId: 1, name: 'size', value: 'large', stock: 2 },
@@ -259,44 +302,42 @@ describe('ProductCommandService', () => {
     });
 
     it('does not dispatch option alerts when the transaction rolls back', async () => {
-      productRepo.findOne.mockResolvedValue({ id: 1, stock: 5 } as Product);
+      manager.findOne.mockResolvedValue({ id: 1, stock: 5 } as Product);
       manager.find.mockResolvedValue([{ id: 11, productId: 1, name: 'size', value: 'small', stock: 0 }]);
-      manager.save.mockRejectedValueOnce(new Error('rollback'));
+      manager.update.mockRejectedValueOnce(new Error('rollback'));
       await expect(service.update(1, { options: [{ id: 11, name: 'size', value: 'small', stock: 5 }] })).rejects.toThrow('rollback');
       expect(restockAlerts.processProductRestock).not.toHaveBeenCalled();
     });
 
     it('returns an actionable error for deleting an option referenced by a cart or order', async () => {
-      productRepo.findOne.mockResolvedValue({ id: 1, stock: 0 } as Product);
+      manager.findOne.mockResolvedValue({ id: 1, stock: 0 } as Product);
       manager.find.mockResolvedValue([{ id: 11, productId: 1, name: 'size', value: 'small', stock: 0 }]);
       manager.delete.mockRejectedValueOnce(Object.assign(new Error('FK constraint'), { code: 'ER_ROW_IS_REFERENCED_2' }));
       await expect(service.update(1, { options: [] })).rejects.toThrow(BadRequestException);
     });
 
     it('persists explicit nulls and leaves omitted optional values intact', async () => {
-      productRepo.findOne.mockResolvedValue({ id: 1, stock: 0, description: 'keep', salePrice: 50, sku: 'old' } as Product);
+      manager.findOne.mockResolvedValue({ id: 1, stock: 0, description: 'keep', salePrice: 50, sku: 'old' } as Product);
       await service.update(1, { salePrice: null, sku: null });
-      expect(manager.save).toHaveBeenCalledWith(expect.objectContaining({ description: 'keep', salePrice: null, sku: null }));
+      expect(manager.update).toHaveBeenCalledWith(Product, 1, { salePrice: null, sku: null });
     });
     it('retains an explicitly identified option when its name and value change', async () => {
       const existing = { id: 1, stock: 0 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue(existing);
+      manager.findOne.mockResolvedValue(existing);
       manager.find.mockResolvedValue([{ id: 11, productId: 1, name: 'old', value: 'old', stock: 2 }]);
       await service.update(1, { options: [{ id: 11, name: 'new', value: 'new', stock: 3 } as ProductOption] });
       expect(manager.delete).not.toHaveBeenCalled();
-      expect(manager.save).toHaveBeenCalledWith(ProductOption, [expect.objectContaining({ id: 11, name: 'new', value: 'new', stock: 3 })]);
+      expect(manager.update).toHaveBeenCalledWith(ProductOption, 11, expect.objectContaining({ name: 'new', value: 'new', stock: 3 }));
     });
     it('없는 ID 수정 시 NotFoundException', async () => {
-      productRepo.findOne.mockResolvedValue(null as unknown as Product);
+      manager.findOne.mockResolvedValue(null as unknown as Product);
 
       await expect(service.update(999, { name: 'x' })).rejects.toThrow(NotFoundException);
     });
 
     it('정상 수정 시 캐시 무효화 호출', async () => {
       const existing = { id: 1, name: 'old', stock: 5 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue({ ...existing, name: 'new' } as Product);
+      manager.findOne.mockResolvedValue(existing);
 
       await service.update(1, { name: 'new' });
 
@@ -307,8 +348,8 @@ describe('ProductCommandService', () => {
 
     it('stock 변경 시 RestockAlertsService.processProductRestock 호출', async () => {
       const existing = { id: 1, stock: 0 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue({ id: 1, stock: 10 } as Product);
+      manager.findOne.mockResolvedValue(existing);
+      manager.findOneByOrFail.mockResolvedValue({ id: 1, stock: 10 } as Product);
 
       await service.update(1, { stock: 10 });
 
@@ -317,8 +358,7 @@ describe('ProductCommandService', () => {
 
     it('stock 변경이 없으면 processProductRestock 미호출', async () => {
       const existing = { id: 1, stock: 5 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue(existing);
+      manager.findOne.mockResolvedValue(existing);
 
       await service.update(1, { name: 'newName' });
 
@@ -327,8 +367,7 @@ describe('ProductCommandService', () => {
 
     it('옵션 수정 시 기존 (name,value) 매칭은 갱신하고 미매칭은 삭제', async () => {
       const existing = { id: 1, stock: 0 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue(existing);
+      manager.findOne.mockResolvedValue(existing);
       manager.create.mockImplementation((_entity: unknown, data: Record<string, unknown>) => data);
       manager.find.mockResolvedValue([
         { id: 11, productId: 1, name: '용량', value: '100cc', priceAdjustment: 0, stock: 1, sortOrder: 0 },
@@ -343,8 +382,8 @@ describe('ProductCommandService', () => {
       });
 
       // 매칭(100cc) 갱신 + 신규(500cc) 저장
+      expect(manager.update).toHaveBeenCalledWith(ProductOption, 11, expect.objectContaining({ priceAdjustment: 2000, stock: 5 }));
       expect(manager.save).toHaveBeenCalledWith(ProductOption, expect.arrayContaining([
-        expect.objectContaining({ id: 11, priceAdjustment: 2000, stock: 5 }),
         expect.objectContaining({ name: '용량', value: '500cc', stock: 2 }),
       ]));
       // 미매칭(300cc) 삭제
@@ -353,8 +392,7 @@ describe('ProductCommandService', () => {
 
     it('options 빈 배열 지정 시 기존 옵션을 모두 삭제하고 새 옵션을 저장하지 않음', async () => {
       const existing = { id: 1, stock: 4 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue(existing);
+      manager.findOne.mockResolvedValue(existing);
       manager.find.mockResolvedValue([
         { id: 11, productId: 1, name: '용량', value: '100cc', priceAdjustment: 0, stock: 0, sortOrder: 0 },
       ]);
@@ -367,8 +405,7 @@ describe('ProductCommandService', () => {
 
     it('options 미지정 시 옵션을 건드리지 않음', async () => {
       const existing = { id: 1, stock: 0 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue(existing);
+      manager.findOne.mockResolvedValue(existing);
 
       await service.update(1, { name: 'newName' });
 
@@ -378,8 +415,7 @@ describe('ProductCommandService', () => {
 
     it('이미지 교체 시 manager.delete 가 먼저 호출됨', async () => {
       const existing = { id: 1, stock: 0 } as Product;
-      productRepo.findOne.mockResolvedValue(existing);
-      manager.save.mockResolvedValue(existing);
+      manager.findOne.mockResolvedValue(existing);
 
       await service.update(1, { images: [{ url: 'new.jpg' }] });
 

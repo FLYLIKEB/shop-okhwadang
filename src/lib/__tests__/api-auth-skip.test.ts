@@ -32,6 +32,19 @@ describe('ApiClient — /auth/* 엔드포인트 401 인터셉터 스킵', () => 
     vi.restoreAllMocks();
   });
 
+  it.each([
+    ['verify-email', () => authApi.verifyEmail('example')],
+    ['forgot-password', () => authApi.forgotPassword('test@example.com')],
+    ['reset-password', () => authApi.resetPassword('example', 'Password1!')],
+  ] as const)('/auth/%s rejects a 401 without a refresh, retry, or redirect', async (_, call) => {
+    const refresh = vi.spyOn(authApi, 'refresh');
+    fetchMock.mockResolvedValueOnce(makeResponse(401));
+    await expect(call()).rejects.toMatchObject({ status: 401 });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe('');
+  });
+
   it('/auth/login 401 응답 시 refresh 호출하지 않고 에러 throw', async () => {
     const refreshSpy = vi.spyOn(authApi, 'refresh').mockResolvedValue({ message: 'ok' });
     fetchMock.mockResolvedValueOnce(

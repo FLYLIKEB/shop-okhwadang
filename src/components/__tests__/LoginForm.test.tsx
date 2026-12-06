@@ -44,6 +44,7 @@ describe('LoginForm', () => {
 
   it('renders email and password fields', () => {
     renderLoginForm(makeAuthValue());
+    expect(screen.getByRole('link', { name: 'Forgot Password' })).toHaveAttribute('href', '/forgot-password');
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Log In" })).toBeInTheDocument();

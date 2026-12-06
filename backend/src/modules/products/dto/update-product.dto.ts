@@ -5,6 +5,14 @@ import { ProductStatus } from '../entities/product.entity';
 import { ProductImageInputDto, ProductDetailImageInputDto, ProductNoticeInfoDto, ProductOptionInputDto } from './create-product.dto';
 import { SetProductAttributeItemDto } from './product-attribute.dto';
 
+export class UpdateProductOptionInputDto extends ProductOptionInputDto {
+  @ApiPropertyOptional({ example: 10, description: '재고 수정 전에 확인한 수량. 현재 재고와 다르면 409 응답' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  expectedStock?: number;
+}
+
 export class UpdateProductDto {
   @ApiProperty({ example: 1, description: '카테고리 ID', required: false })
   @IsOptional()
@@ -67,6 +75,12 @@ export class UpdateProductDto {
   @IsInt()
   @Min(0)
   stock?: number;
+
+  @ApiPropertyOptional({ example: 10, description: '재고 수정 전에 확인한 수량. 현재 재고와 다르면 409 응답' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  expectedStock?: number;
 
   @ApiProperty({ example: 'OCH-001', description: 'SKU 코드', required: false })
   @IsOptional()
@@ -159,12 +173,12 @@ export class UpdateProductDto {
   @Type(() => ProductDetailImageInputDto)
   detailImages?: ProductDetailImageInputDto[];
 
-  @ApiPropertyOptional({ type: [ProductOptionInputDto], description: '상품 옵션 목록' })
+  @ApiPropertyOptional({ type: [UpdateProductOptionInputDto], description: '상품 옵션 목록' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => ProductOptionInputDto)
-  options?: ProductOptionInputDto[];
+  @Type(() => UpdateProductOptionInputDto)
+  options?: UpdateProductOptionInputDto[];
 
   @ApiPropertyOptional({ type: [SetProductAttributeItemDto], description: '상품 속성 목록' })
   @ValidateIf((_object, value) => value !== undefined)

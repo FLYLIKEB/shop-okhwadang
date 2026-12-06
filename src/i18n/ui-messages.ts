@@ -23,6 +23,7 @@ function restoreKoreanBody<T>(english: T, korean: unknown): T {
 const koreanBodyMessages = restoreKoreanBody(uiMessages, koMessages);
 const koreanUiMessages = {
   ...koreanBodyMessages,
+  auth: { ...koreanBodyMessages.auth, recovery: koMessages.auth.recovery },
   home: { ...koreanBodyMessages.home, metaTitle: koMessages.home.metaTitle },
   product: {
     ...koreanBodyMessages.product,

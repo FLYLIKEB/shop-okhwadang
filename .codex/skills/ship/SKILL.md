@@ -1,6 +1,6 @@
 ---
 name: project-ship
-description: Project-specific end-to-end issue delivery workflow for okhwadang using Codex/OMX conventions. Use `$project-ship` when this repository's GitHub issue workflow should override the user-level `$ship` skill.
+description: Project-specific end-to-end issue delivery workflow for okhwadang using Codex conventions. Use `$project-ship` when this repository's GitHub issue workflow should override the user-level `$ship` skill.
 ---
 
 # Project Ship
@@ -24,7 +24,7 @@ gh issue view <number> --json title,body,labels,state,comments
 ```
 
 2. Create an isolated branch or worktree from `origin/main`.
-3. Use `ralplan` first if requirements, tests, or architectural impact need clarification.
+3. Clarify requirements, test coverage, and architectural impact before implementing.
 4. Implement with TDD where practical.
 5. Verify:
    - `make bootstrap` before implementation in a new worktree; use `make up` for local runtime verification.

@@ -531,6 +531,35 @@ describe('AdminOrdersService', () => {
       expect(mockManager.update).toHaveBeenCalledWith(Order, 1, { status: OrderStatus.REFUNDED });
     });
 
+    it.each([
+      [OrderStatus.PAID, { gatewayRefundSucceeded: true, reconciliationRequired: true }],
+      [OrderStatus.CANCELLED, { gatewayRefundSucceeded: true, reconciliationRequired: false }],
+    ] as const)('cancelled refund retry rejects a stale locked order or marker (%s, %j)', async (lockedStatus, rawResponse) => {
+      const payment = {
+        status: PaymentStatus.REFUNDED,
+        rawResponse: { gatewayRefundSucceeded: true, reconciliationRequired: true },
+      };
+      orderRepo.findOne.mockResolvedValue({ id: 1, status: OrderStatus.CANCELLED });
+      paymentRepo.findOne.mockResolvedValue(payment);
+      mockManager.findOne.mockResolvedValueOnce({ id: 1, status: lockedStatus })
+        .mockResolvedValueOnce({ ...payment, rawResponse });
+
+      await expect(service.updateStatus(1, OrderStatus.REFUNDED)).rejects.toThrow(BadRequestException);
+      expect(mockManager.update).not.toHaveBeenCalled();
+      expect(paymentsService.cancelAdmin).not.toHaveBeenCalled();
+    });
+
+    it.each([PaymentStatus.CONFIRMED, PaymentStatus.REFUNDED])(
+      'cancelled refund requires a reconciliation marker for a %s payment', async (status) => {
+        orderRepo.findOne.mockResolvedValue({ id: 1, status: OrderStatus.CANCELLED });
+        paymentRepo.findOne.mockResolvedValue({ status, rawResponse: {} });
+
+        await expect(service.updateStatus(1, OrderStatus.REFUNDED)).rejects.toThrow(BadRequestException);
+        expect(paymentsService.cancelAdmin).not.toHaveBeenCalled();
+        expect(mockManager.update).not.toHaveBeenCalled();
+      },
+    );
+
     it('이미 CANCELLED 상태인 주문은 재고 복구가 두 번 실행되지 않는다 (멱등성)', async () => {
       // 상태 머신상 CANCELLED → 다른 상태 전이는 차단되므로 (terminal),
       // 같은 환불 처리가 두 번 호출되어도 재고가 추가로 복구되지 않는 것을 보장.
