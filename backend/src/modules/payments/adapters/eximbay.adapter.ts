@@ -77,7 +77,6 @@ export class EximbayPaymentAdapter implements PaymentGateway {
   private readonly jsSdkUrl: string;
   private readonly webhookSecret: string;
   private readonly frontendUrl: string;
-  private readonly backendUrl: string;
   private readonly currency: string;
   private readonly lang: string;
   private readonly shopName: string;
@@ -90,7 +89,6 @@ export class EximbayPaymentAdapter implements PaymentGateway {
     this.jsSdkUrl = config.eximbay.jsSdkUrl;
     this.webhookSecret = config.eximbay.webhookSecret;
     this.frontendUrl = config.frontendUrl;
-    this.backendUrl = config.backendUrl;
     this.currency = config.eximbay.currency;
     this.lang = config.eximbay.lang;
     this.shopName = config.eximbay.shopName;
@@ -116,14 +114,16 @@ export class EximbayPaymentAdapter implements PaymentGateway {
         mid: this.merchantId,
         shop: this.shopName,
       },
+      // Eximbay가 결제 안내 메일을 이 주소로 보낸다
       buyer: {
-        name: `order_${orderId}`,
-        email: `order-${orderId}@okhwadang.local`,
+        name: context?.buyerName?.trim() || `order_${orderId}`,
+        email: context?.buyerEmail?.trim() || `order-${orderId}@okhwadang.local`,
       },
       url: {
         // Eximbay는 결과를 return_url로 form POST 한다 → 프론트 route가 GET 성공 페이지로 303 변환
         return_url: `${this.frontendUrl}/${locale}/checkout/eximbay/return`,
-        status_url: `${this.backendUrl}/payments/webhook/eximbay`,
+        // 서버 간 통지 — 고객이 return_url로 복귀하지 않아도 승인 처리 (프론트 /api 프록시 경유, https)
+        status_url: `${this.frontendUrl}/api/payments/eximbay/status`,
       },
       // R = 현재 창 리다이렉트 (기본 P = 팝업). SDK 호출 파라미터와 동일해야 fgkey가 맞는다.
       settings: { display_type: 'R' },

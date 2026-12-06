@@ -117,6 +117,54 @@ export class PaymentConfirmationService {
       ['order'],
     );
     this.assertMemberOwnership(payment.order.userId, userId);
+    return this.confirmOwnedPayment(dto, payment, idempotencyKey, persistResult, idempotencyOperation);
+  }
+
+  /**
+   * Eximbay status_url(서버 간 통지). 고객이 return_url로 돌아오지 않아도 결제를 확정한다.
+   * 콜백 원문은 adapter.confirm에서 /v1/payments/verify + retrieve(주문번호·금액·SALE)로 검증된다.
+   * 이미 브라우저 경로가 처리 중이거나 완료된 주문은 건드리지 않는다.
+   */
+  async confirmFromEximbayStatus(data: string): Promise<void> {
+    const callback = new URLSearchParams(data);
+    const orderNumber = callback.get('order_id');
+    if (callback.get('rescode') !== '0000' || !orderNumber) return;
+    const order = await this.orderRepository.findOne({ where: { orderNumber } });
+    if (!order) return;
+    const payment = await this.paymentRepository.findOne({ where: { orderId: order.id }, relations: ['order'] });
+    if (
+      !payment
+      || payment.gateway !== PaymentGatewayType.EXIMBAY
+      || payment.status !== PaymentStatus.PENDING
+      || order.status !== OrderStatus.PENDING
+    ) return;
+    const confirmContext = order.totalUsd != null ? { totalUsd: Number(order.totalUsd) } : {};
+    try {
+      // 공개 엔드포인트라 위조 통지가 결제를 CONFIRMING으로 잠그지 못하게, 상태 변경 전에 Eximbay로 먼저 검증한다(읽기 전용 API)
+      await this.eximbayAdapter.confirm(data, Number(order.totalAmount), orderNumber, confirmContext);
+    } catch (err) {
+      this.logger.warn(`Eximbay status notification rejected: order=${orderNumber}, ${(err as Error).message}`);
+      return;
+    }
+    try {
+      await this.confirmOwnedPayment(
+        { orderId: Number(order.id), paymentKey: data, amount: Number(order.totalAmount) },
+        payment,
+        `eximbay-status:${callback.get('transaction_id') || orderNumber}`,
+      );
+    } catch (err) {
+      // 브라우저 복귀 경로와 경합(409) 등은 정상 — 이미 다른 경로가 처리 중/완료
+      this.logger.warn(`Eximbay status notification not applied: order=${orderNumber}, ${(err as Error).message}`);
+    }
+  }
+
+  private async confirmOwnedPayment(
+    dto: ConfirmPaymentDto,
+    payment: Payment,
+    idempotencyKey?: string,
+    persistResult?: (manager: EntityManager, response: ConfirmResponse) => Promise<void>,
+    idempotencyOperation?: Pick<IdempotencyOperation, 'id' | 'scope'>,
+  ): Promise<ConfirmResponse> {
     this.assertNotBankTransfer(payment);
     const operationKey = idempotencyKey || dto.paymentKey;
     const reservedPayment = await this.reserveConfirmation(dto.orderId, dto.amount, operationKey);
@@ -206,7 +254,7 @@ export class PaymentConfirmationService {
 
         const payload = this.buildPostCommitPayload(lockedOrder, {
           amount: Number(lockedPayment.amount),
-          customerType: 'member',
+          customerType: lockedOrder.userId === null ? 'guest' : 'member',
           isFirstPurchase,
           method: result.method,
         });
@@ -225,7 +273,7 @@ export class PaymentConfirmationService {
         return { payload, response };
       });
 
-      this.logger.log(`Payment confirmed: orderId=${dto.orderId} customerType=member`);
+      this.logger.log(`Payment confirmed: orderId=${dto.orderId} customerType=${outcome.payload.customerType}`);
       return outcome.response;
     } catch (err) {
       await this.persistConfirmationReconciliation(reservedPayment, operationKey, result, paidAt, err, idempotencyOperation);

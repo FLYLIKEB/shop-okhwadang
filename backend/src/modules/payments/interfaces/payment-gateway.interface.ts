@@ -7,6 +7,8 @@ export interface PrepareContext {
   orderNumber?: string;
   idempotencyKey?: string;
   rawResponse?: object | null;
+  buyerName?: string;
+  buyerEmail?: string;
 }
 
 export interface ConfirmContext {

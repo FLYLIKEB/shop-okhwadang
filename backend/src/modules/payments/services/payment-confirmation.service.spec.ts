@@ -1460,4 +1460,71 @@ describe('PaymentConfirmationService', () => {
       expect(manager.update).not.toHaveBeenCalled();
     });
   });
+
+  describe('confirmFromEximbayStatus() — Eximbay 서버 통지', () => {
+    const statusData = 'rescode=0000&order_id=ORD-20240101-ABCD1&transaction_id=TX-1&amount=30000';
+    const gatewayResult = {
+      paymentKey: 'TX-1',
+      providerTransactionId: 'TX-1',
+      providerOrderReference: 'ORD-20240101-ABCD1',
+      providerAmount: 30000,
+      providerCurrency: 'KRW',
+      method: PaymentMethod.CARD,
+      amount: 30000,
+      status: 'confirmed',
+      rawResponse: { eximbay: true },
+    };
+    const setup = (paymentOverrides: Partial<Payment> = {}) => {
+      const order = makeOrder({ userId: null, guestEmailNormalized: 'g@example.com' } as Partial<Order>);
+      const payment = makePayment({ gateway: PaymentGatewayType.EXIMBAY, order, ...paymentOverrides });
+      const manager = makeTransactionManager({
+        findOne: jest.fn().mockImplementation((entity: unknown) => {
+          if (entity === Order) return Promise.resolve(payment.order);
+          if (entity === Payment) return Promise.resolve(payment);
+          return Promise.resolve(null);
+        }),
+      });
+      const built = buildService({
+        paymentRepo: { findOne: jest.fn().mockResolvedValue(payment) },
+        orderRepo: { findOne: jest.fn().mockResolvedValue(order) },
+        dataSource: makeDataSource(manager),
+        eximbayGateway: { confirm: jest.fn().mockResolvedValue(gatewayResult) },
+      });
+      return { ...built, manager, payment };
+    };
+
+    it('고객이 복귀하지 않아도 검증된 통지로 비회원 주문을 확정하고 guest 알림을 적재한다', async () => {
+      const { service, eximbayGateway, manager, payment, effectOutbox } = setup();
+
+      await service.confirmFromEximbayStatus(statusData);
+
+      expect(eximbayGateway.confirm).toHaveBeenCalledWith(statusData, 30000, 'ORD-20240101-ABCD1', expect.anything());
+      expect(manager.update).toHaveBeenCalledWith(Payment, payment.id, expect.objectContaining({ status: PaymentStatus.CONFIRMED }));
+      expect(manager.update).toHaveBeenCalledWith(Order, 1, { status: OrderStatus.PAID });
+      expect(effectOutbox.enqueueWithManager).toHaveBeenCalledWith(
+        manager, 1, expect.anything(), expect.objectContaining({ customerType: 'guest', guestEmail: 'g@example.com' }),
+      );
+    });
+
+    it('이미 확정/처리 중이거나 실패 통지면 아무것도 하지 않는다', async () => {
+      for (const [data, overrides] of [
+        [statusData, { status: PaymentStatus.CONFIRMED }],
+        [statusData, { status: PaymentStatus.CONFIRMING, confirmationOperationKey: 'browser' }],
+        [statusData, { gateway: PaymentGatewayType.TOSS }],
+        ['rescode=1001&order_id=ORD-20240101-ABCD1', {}],
+      ] as const) {
+        const { service, eximbayGateway, manager } = setup(overrides as Partial<Payment>);
+        await service.confirmFromEximbayStatus(data);
+        expect(eximbayGateway.confirm).not.toHaveBeenCalled();
+        expect(manager.update).not.toHaveBeenCalled();
+      }
+    });
+
+    it('위조 통지(검증 실패)는 결제를 CONFIRMING으로 잠그지 않는다', async () => {
+      const { service, eximbayGateway, manager } = setup();
+      (eximbayGateway.confirm as jest.Mock).mockRejectedValue(new Error('verify failed'));
+      await expect(service.confirmFromEximbayStatus(statusData)).resolves.toBeUndefined();
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+  });
 });
