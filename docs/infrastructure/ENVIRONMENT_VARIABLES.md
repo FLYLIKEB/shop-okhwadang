@@ -92,10 +92,9 @@
 | `PAYPAL_KRW_PER_USD` | `1350` | PayPal USD 결제를 위한 KRW→USD 환산 기준 |
 | `EXIMBAY_MERCHANT_ID` | — | Eximbay merchant ID (프로덕션 체크아웃 필수) |
 | `EXIMBAY_API_KEY` | — | Eximbay Payment Preparation/Verify API key (프로덕션 체크아웃 필수) |
-| `EXIMBAY_SECRET_KEY` | — | Eximbay API secret key (프로덕션 체크아웃 필수) |
 | `EXIMBAY_WEBHOOK_SECRET` | — | Eximbay webhook HMAC secret |
 | `EXIMBAY_API_BASE_URL` | `https://api-test.eximbay.com` | Eximbay API base URL (production 계약 후 교체) |
-| `EXIMBAY_JS_SDK_URL` | `https://api-test.eximbay.com/v1/javascriptSDK.js` | Eximbay hosted payment page SDK URL |
+| `EXIMBAY_JS_SDK_URL` | `https://api-test.eximbay.com/v3/javascriptSDK.js` | Eximbay hosted payment page SDK URL |
 | `EXIMBAY_CURRENCY` | `KRW` | Eximbay 결제 통화 (`USD` 사용 시 `EXIMBAY_KRW_PER_USD`로 환산) |
 | `EXIMBAY_LANG` | locale 기반 | Eximbay 결제창 언어 강제 override (`KR`/`EN`) |
 | `EXIMBAY_SHOP_NAME` | `Okhwadang` | Eximbay 결제창 상점명 |

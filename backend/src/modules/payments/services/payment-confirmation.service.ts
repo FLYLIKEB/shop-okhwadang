@@ -17,8 +17,8 @@ import { GuestConfirmPaymentDto } from '../dto/guest-confirm-payment.dto';
 import {
   Payment,
   PaymentGatewayType,
-  PaymentMethod,
   PaymentStatus,
+  isManualBankTransfer,
 } from '../entities/payment.entity';
 import { Order, OrderStatus } from '../../orders/entities/order.entity';
 import { Shipping, ShippingStatus } from '../entities/shipping.entity';
@@ -171,7 +171,7 @@ export class PaymentConfirmationService {
           providerOrderReference: result.providerOrderReference,
           expectedProviderAmount: result.providerAmount,
           expectedProviderCurrency: result.providerCurrency?.toUpperCase(),
-          method: result.method as PaymentMethod,
+          method: result.method,
           paidAt,
           rawResponse: lockedPayment.gateway === PaymentGatewayType.STRIPE
             ? { ...(lockedPayment.rawResponse ?? {}), stripePaymentIntent: result.rawResponse }
@@ -322,7 +322,7 @@ export class PaymentConfirmationService {
             providerOrderReference: result.providerOrderReference,
             expectedProviderAmount: result.providerAmount,
             expectedProviderCurrency: result.providerCurrency?.toUpperCase(),
-            method: result.method as PaymentMethod,
+            method: result.method,
             paidAt,
             rawResponse: lockedPayment.gateway === PaymentGatewayType.STRIPE
               ? { ...(lockedPayment.rawResponse ?? {}), stripePaymentIntent: result.rawResponse }
@@ -437,7 +437,7 @@ export class PaymentConfirmationService {
           confirmationOperationKey: null,
           paymentKey: result.paymentKey,
           providerTransactionId: result.providerTransactionId,
-          method: result.method as PaymentMethod,
+          method: result.method,
           paidAt: new Date(reconciliation.paidAt as string),
           rawResponse: lockedPayment.gateway === PaymentGatewayType.STRIPE
             ? { ...((reconciliation.preparedRawResponse as object) ?? {}), stripePaymentIntent: result.rawResponse }
@@ -549,7 +549,7 @@ export class PaymentConfirmationService {
   }
 
   private assertNotBankTransfer(payment: Payment): void {
-    if (payment.method === PaymentMethod.BANK_TRANSFER) {
+    if (isManualBankTransfer(payment)) {
       throw new BadRequestException('무통장 입금은 관리자 입금 확인 후 처리됩니다.');
     }
   }

@@ -11,6 +11,7 @@ import {
 import { PAYMENT_CONFIG, PaymentConfig } from '../../../config/payment.config';
 import { requestPaymentJson } from '../payment-http.util';
 import { verifyPaymentHmacSha256 } from '../payment-hmac.util';
+import { PaymentMethod } from '../entities/payment.entity';
 
 /**
  * KG이니시스 결제 어댑터 (#721 국내 PG 어댑터 확장)
@@ -78,7 +79,7 @@ export class KGInicisPaymentAdapter implements PaymentGateway {
 
     return {
       paymentKey,
-      method: payMethod === 'card' || payMethod === 'vbank' || payMethod === 'bank' ? payMethod : 'card',
+      method: payMethod === 'vbank' ? PaymentMethod.VIRTUAL_ACCOUNT : payMethod === 'bank' ? PaymentMethod.BANK_TRANSFER : PaymentMethod.CARD,
       amount,
       status: 'confirmed',
       rawResponse: body as object,

@@ -10,6 +10,7 @@ import {
 } from '../interfaces/payment-gateway.interface';
 import { PAYMENT_CONFIG, PaymentConfig } from '../../../config/payment.config';
 import { requestPaymentJson, requestPaymentResponse } from '../payment-http.util';
+import { PaymentMethod } from '../entities/payment.entity';
 
 interface PayPalLink {
   rel?: string;
@@ -156,7 +157,7 @@ export class PayPalPaymentAdapter implements PaymentGateway {
       providerOrderReference: units[0].reference_id,
       providerAmount,
       providerCurrency,
-      method: 'paypal',
+      method: PaymentMethod.PAYPAL,
       amount,
       status: 'confirmed',
       rawResponse: body as object,

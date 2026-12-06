@@ -39,6 +39,23 @@ describe('TossPaymentAdapter', () => {
       expect(result.status).toBe('confirmed');
     });
 
+    it.each([
+      ['카드', 'card'],
+      ['간편결제', 'card'],
+      ['계좌이체', 'bank_transfer'],
+      ['가상계좌', 'virtual_account'],
+      ['휴대폰', 'phone'],
+    ])('토스 한글 method "%s" → payments.method enum "%s"', async (tossMethod, expected) => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ paymentKey: 'pk123', method: tossMethod, totalAmount: 10000, status: 'DONE' }),
+      });
+
+      const result = await adapter.confirm('pk123', 10000, 'ORD-TEST-001');
+
+      expect(result.method).toBe(expected);
+    });
+
     it('forwards the stable operation key to Toss', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,

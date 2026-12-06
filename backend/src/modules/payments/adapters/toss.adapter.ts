@@ -11,6 +11,7 @@ import {
 import { PAYMENT_CONFIG, PaymentConfig } from '../../../config/payment.config';
 import { requestPaymentJson } from '../payment-http.util';
 import { verifyPaymentHmacSha256 } from '../payment-hmac.util';
+import { PaymentMethod } from '../entities/payment.entity';
 
 @Injectable()
 export class TossPaymentAdapter implements PaymentGateway {
@@ -71,7 +72,7 @@ export class TossPaymentAdapter implements PaymentGateway {
       providerOrderReference: String(body.orderId ?? ''),
       providerAmount: Number(body.totalAmount),
       providerCurrency: String(body.currency ?? ''),
-      method: (body.method as string) ?? 'card',
+      method: tossMethodToPaymentMethod(body.method),
       amount,
       status: 'confirmed',
       rawResponse: body as object,
@@ -148,4 +149,18 @@ function requireProviderTransactionId(value: unknown): string {
     throw new BadGatewayException('토스 결제 거래 식별자가 없습니다.');
   }
   return value;
+}
+
+// Toss는 method를 한글("카드", "계좌이체"...)로 준다. payments.method enum에 그대로 넣으면
+// 'Data truncated' 로 승인 후 DB 동기화가 실패하므로 enum 값으로 변환한다.
+const TOSS_METHOD_MAP: Record<string, PaymentMethod> = {
+  카드: PaymentMethod.CARD,
+  간편결제: PaymentMethod.CARD,
+  계좌이체: PaymentMethod.BANK_TRANSFER,
+  가상계좌: PaymentMethod.VIRTUAL_ACCOUNT,
+  휴대폰: PaymentMethod.PHONE,
+};
+
+function tossMethodToPaymentMethod(method: unknown): PaymentMethod {
+  return (typeof method === 'string' && TOSS_METHOD_MAP[method]) || PaymentMethod.CARD;
 }

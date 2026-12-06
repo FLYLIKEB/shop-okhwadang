@@ -3,6 +3,7 @@ import {
   PaymentGateway, PrepareResult, ConfirmResult, CancelResult,
   PartialCancelParams, PartialCancelResult,
 } from '../interfaces/payment-gateway.interface';
+import { PaymentMethod } from '../entities/payment.entity';
 
 export const MOCK_TEST_SIGNATURE = 'mock-test-signature';
 
@@ -37,7 +38,7 @@ export class MockPaymentAdapter implements PaymentGateway {
       providerOrderReference: orderId,
       providerAmount: amount,
       providerCurrency: 'KRW',
-      method: 'mock',
+      method: PaymentMethod.MOCK,
       amount,
       status: 'confirmed',
       rawResponse: { mock: true } as object,

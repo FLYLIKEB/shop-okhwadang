@@ -17,6 +17,7 @@ import {
   PaymentStatus,
   PaymentGatewayType,
   PaymentMethod,
+  isManualBankTransfer,
 } from './entities/payment.entity';
 import { PaymentWebhookEvent, PaymentWebhookResult } from './entities/payment-webhook-event.entity';
 import { Refund } from './entities/refund.entity';
@@ -272,7 +273,7 @@ export class PaymentsService {
         throw new ConflictException('이미 승인된 결제입니다.');
       }
       const effectiveGatewayName = payment
-        ? payment.method === PaymentMethod.BANK_TRANSFER
+        ? isManualBankTransfer(payment)
           ? 'bank_transfer'
           : this.gatewayTypeToCheckoutGatewayName(payment.gateway, gatewayName)
         : gatewayName;

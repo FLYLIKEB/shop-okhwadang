@@ -21,6 +21,7 @@ import {
   StripeMoneyPolicyError,
 } from '../stripe-money.policy';
 import { verifyPaymentHmacSha256 } from '../payment-hmac.util';
+import { PaymentMethod } from '../entities/payment.entity';
 
 @Injectable()
 export class StripePaymentAdapter implements PaymentGateway {
@@ -220,18 +221,13 @@ export class StripePaymentAdapter implements PaymentGateway {
         throw new BadGatewayException('Stripe 결제 승인 실패');
       }
 
-      const method =
-        typeof paymentIntent.payment_method === 'string'
-          ? 'card'
-          : (paymentIntent.payment_method?.type ?? 'card');
-
       return {
         paymentKey,
         providerTransactionId: paymentIntent.id,
         providerOrderReference: paymentIntent.metadata.orderId,
         providerAmount: paymentIntent.amount_received,
         providerCurrency: paymentIntent.currency,
-        method,
+        method: PaymentMethod.CARD,
         amount,
         status: 'confirmed',
         rawResponse: paymentIntent as unknown as object,
