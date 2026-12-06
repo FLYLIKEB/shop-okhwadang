@@ -72,7 +72,7 @@ export class TossPaymentAdapter implements PaymentGateway {
       providerOrderReference: String(body.orderId ?? ''),
       providerAmount: Number(body.totalAmount),
       providerCurrency: String(body.currency ?? ''),
-      method: toPaymentMethod(body.method),
+      method: tossMethodToPaymentMethod(body.method),
       amount,
       status: 'confirmed',
       rawResponse: body as object,
@@ -161,6 +161,6 @@ const TOSS_METHOD_MAP: Record<string, PaymentMethod> = {
   휴대폰: PaymentMethod.PHONE,
 };
 
-export function toPaymentMethod(method: unknown): PaymentMethod {
+function tossMethodToPaymentMethod(method: unknown): PaymentMethod {
   return (typeof method === 'string' && TOSS_METHOD_MAP[method]) || PaymentMethod.CARD;
 }

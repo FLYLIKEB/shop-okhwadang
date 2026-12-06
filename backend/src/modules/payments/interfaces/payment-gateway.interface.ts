@@ -1,3 +1,5 @@
+import { PaymentMethod } from '../entities/payment.entity';
+
 export interface PrepareContext {
   locale?: string;
   totalUsd?: number;
@@ -31,7 +33,7 @@ export interface ConfirmResult {
   providerOrderReference?: string;
   providerAmount?: number;
   providerCurrency?: string;
-  method: string;
+  method: PaymentMethod;
   amount: number;
   status: string;
   rawResponse: object;

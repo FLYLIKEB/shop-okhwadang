@@ -13,6 +13,7 @@ import {
 import { PAYMENT_CONFIG, PaymentConfig } from '../../../config/payment.config';
 import { requestPaymentJson } from '../payment-http.util';
 import { verifyPaymentHmacSha256 } from '../payment-hmac.util';
+import { PaymentMethod } from '../entities/payment.entity';
 
 interface EximbayReadyResponse {
   rescode?: string;
@@ -191,7 +192,7 @@ export class EximbayPaymentAdapter implements PaymentGateway {
       providerOrderReference: payment.order_id,
       providerAmount: Number(payment.amount),
       providerCurrency: payment.currency,
-      method: 'card',
+      method: PaymentMethod.CARD,
       amount,
       status: 'confirmed',
       rawResponse: redactSensitive({ callback: Object.fromEntries(callback), retrieve }) as object,

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hasLocale } from 'next-intl';
 import { routing } from '@/i18n/routing';
 
 // Eximbay는 결제 결과를 return_url로 form POST 한다(GET 쿼리 아님).
@@ -6,7 +7,7 @@ import { routing } from '@/i18n/routing';
 // 그대로 쿼리스트링으로 옮겨 303 리다이렉트만 한다. 검증은 하지 않는다(백엔드 confirm 담당).
 export async function POST(request: Request, { params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;
-  const locale = (routing.locales as readonly string[]).includes(rawLocale) ? rawLocale : routing.defaultLocale;
+  const locale = hasLocale(routing.locales, rawLocale) ? rawLocale : routing.defaultLocale;
   const form = await request.formData();
   const query = new URLSearchParams();
   for (const [key, value] of form.entries()) {

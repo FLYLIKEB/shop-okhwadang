@@ -654,7 +654,8 @@ describe('PaymentGateway', () => {
         payment: JSON.stringify({ order_id: 'ORDER-001' }),
         merchant: JSON.stringify({ mid: 'dummy_mid' }),
         buyer: JSON.stringify({ name: 'order_1' }),
-        url: JSON.stringify({ return_url: 'http://localhost:3000/ko/checkout/success' }),
+        url: JSON.stringify({ return_url: 'http://localhost:5173/ko/checkout/eximbay/return' }),
+        settings: JSON.stringify({ display_type: 'R' }),
       },
     };
 
@@ -675,6 +676,7 @@ describe('PaymentGateway', () => {
       fgkey: 'fgkey',
       payment: { order_id: 'ORDER-001' },
       merchant: { mid: 'dummy_mid' },
+      settings: { display_type: 'R' },
     }));
     expect(sessionStorage.getItem('eximbayPaymentContext')).toContain('ORDER-001');
   });

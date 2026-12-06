@@ -24,6 +24,11 @@ export enum PaymentMethod {
   EXIMBAY = 'eximbay',
 }
 
+// 무통장입금 = bank_transfer + mock gateway. 토스 계좌이체(gateway=toss)도 method는 bank_transfer라 gateway로 구분한다.
+export function isManualBankTransfer(payment: Pick<Payment, 'method' | 'gateway'>): boolean {
+  return payment.method === PaymentMethod.BANK_TRANSFER && payment.gateway === PaymentGatewayType.MOCK;
+}
+
 export enum PaymentGatewayType {
   MOCK = 'mock',
   TOSS = 'toss',
