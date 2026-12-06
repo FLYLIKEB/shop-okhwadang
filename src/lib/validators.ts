@@ -17,3 +17,12 @@ export function isValidEmail(email: string): boolean {
 export function isValidPassword(password: string): boolean {
   return password.length >= 8;
 }
+
+/** Account password policy shared by registration and password reset. */
+export function passwordValidationKey(password: string) {
+  if (!isValidPassword(password)) return 'passwordTooShort';
+  if (password.length > 100) return 'passwordTooLong';
+  if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) return 'passwordRequirements';
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) return 'passwordNeedsSpecial';
+  return null;
+}

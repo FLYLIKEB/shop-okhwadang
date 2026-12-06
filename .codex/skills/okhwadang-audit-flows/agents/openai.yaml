@@ -1,0 +1,4 @@
+interface:
+  display_name: "옥화당 조사 4 실제 흐름"
+  short_description: "미조사 기능의 실제 흐름을 확인하고 결함 증거를 기록합니다"
+  default_prompt: "$okhwadang-audit-flows 옥화당 미조사 항목의 실제 사용자 흐름을 확인해줘."

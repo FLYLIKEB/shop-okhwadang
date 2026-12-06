@@ -60,7 +60,9 @@ export interface CreateProductData {
   }>;
 }
 
-export type UpdateProductData = Omit<Partial<CreateProductData>, 'description' | 'shortDescription' | 'salePrice' | 'sku' | 'nameEn' | 'descriptionEn'> & {
+export type UpdateProductData = Omit<Partial<CreateProductData>, 'description' | 'shortDescription' | 'salePrice' | 'sku' | 'nameEn' | 'descriptionEn' | 'options'> & {
+  expectedStock?: number;
+  options?: Array<NonNullable<CreateProductData['options']>[number] & { expectedStock?: number }>;
   description?: string | null;
   shortDescription?: string | null;
   salePrice?: number | null;
@@ -92,6 +94,12 @@ export type SmartStoreImportStockSource =
   | 'default_zero';
 
 export interface SmartStoreProductImportRow {
+  syncChanges?: {
+    purchaseTypeChanged: boolean;
+    shippingDateChanged: boolean;
+    hiddenPreserved: boolean;
+    sourceMismatch: boolean;
+  };
   savedIsPreOrder?: boolean | null;
   savedPreOrderShippingDate?: string | null;
   isPreOrder?: boolean | null;

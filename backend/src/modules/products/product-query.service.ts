@@ -626,11 +626,22 @@ export class ProductQueryService {
   }
 
   private async resolveCategoryIds(categoryId: number): Promise<number[]> {
-    const children = await this.categoryRepository.find({
-      where: { parentId: categoryId },
-    });
-    const childIds = children.map((category) => Number(category.id));
-    return [categoryId, ...childIds];
+    const categories = await this.categoryRepository.find({ select: ['id', 'parentId'] });
+    const childrenByParent = new Map<number, number[]>();
+    for (const { id, parentId } of categories) {
+      if (parentId == null) continue;
+      const parent = Number(parentId);
+      const children = childrenByParent.get(parent);
+      if (children) children.push(Number(id));
+      else childrenByParent.set(parent, [Number(id)]);
+    }
+
+    // Set iteration visits newly added descendants once, even for a malformed cycle.
+    const ids = new Set([categoryId]);
+    for (const id of ids) {
+      for (const childId of childrenByParent.get(id) ?? []) ids.add(childId);
+    }
+    return [...ids];
   }
 
   private parseAttrsParam(attrs?: string): Map<string, string[]> {

@@ -488,16 +488,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
-      setCartData((prev) => ({
-        ...prev,
-        items: prev.items.map((item) =>
+      setCartData((prev) => {
+        const items = prev.items.map((item) =>
           item.id === id ? { ...item, quantity, subtotal: item.unitPrice * quantity } : item,
-        ),
-        totalAmount: prev.items.reduce(
-          (sum, item) => sum + (item.id === id ? item.unitPrice * quantity : item.subtotal),
-          0,
-        ),
-      }));
+        );
+        return {
+          ...prev,
+          items,
+          itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+          totalAmount: items.reduce((sum, item) => sum + item.subtotal, 0),
+        };
+      });
       try {
         await api.cartApi.updateQuantity(id, { quantity });
       } catch (err) {

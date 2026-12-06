@@ -87,7 +87,7 @@
 | 브라우저 smoke | 익명 `/ko/admin` → `/ko/login?redirect=...` | 재기동 후 로그인/전체 footer 정상·오류/degraded 배너 없음 |
 | 원격 배송 | 커밋/PR/CI/머지/main 정리 증거 없음 | 지휘 에이전트 후속 수행 |
 
-production cache 검증은 Next production server(5191)와 fake backend(5201)를 사용했다. 첫 SSR marker A와 backend read 1회를 확인한 뒤 backend를 B로 바꾸어도 SSR은 cached A/read 1회를 유지했다. 실제 `revalidateTheme` server action HTTP 200 이후 SSR B/read 2회로 바뀌었다. 로컬 산출물은 `.omx/qa/issue-1296-ship/production-cache-probe.json` 및 동반 스크립트이며 배포된 운영 서비스의 결과로 해석하지 않는다.
+production cache 검증은 Next production server(5191)와 fake backend(5201)를 사용했다. 첫 SSR marker A와 backend read 1회를 확인한 뒤 backend를 B로 바꾸어도 SSR은 cached A/read 1회를 유지했다. 실제 `revalidateTheme` server action HTTP 200 이후 SSR B/read 2회로 바뀌었다. 로컬 산출물은 `.local/okhwadang/qa/issue-1296-ship/production-cache-probe.json` 및 동반 스크립트이며 배포된 운영 서비스의 결과로 해석하지 않는다.
 
 독립 역할 검토는 이 실행 환경에서 사용 가능한 transport와 설치된 역할 계약을 사용한다. typed specialist 실행 성공 여부와 논리 역할 판정을 혼동하지 않으며 구체 실행 표면은 지휘 에이전트의 최종 증거에 남긴다.
 

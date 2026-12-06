@@ -255,6 +255,19 @@ describe('admin operations invariants (MySQL and HTTP)', () => {
     },
   );
 
+  it('persists both refunded states after a gateway confirmation arrives for a cancelled order', async () => {
+    const { order, payment } = await fixture(OrderStatus.CANCELLED, PaymentStatus.CONFIRMED);
+    await db.getRepository(Payment).update(payment.id, {
+      rawResponse: { reconciliationRequired: true, gatewayConfirmationSucceeded: true },
+    });
+    const cancel = jest.spyOn(app.get(MockPaymentAdapter), 'cancel');
+    await request(app.getHttpServer()).patch(`/api/admin/orders/${order.id}`)
+      .set('Cookie', cookie).send({ status: OrderStatus.REFUNDED }).expect(200);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect((await db.getRepository(Order).findOneByOrFail({ id: order.id })).status).toBe(OrderStatus.REFUNDED);
+    expect((await db.getRepository(Payment).findOneByOrFail({ id: payment.id })).status).toBe(PaymentStatus.REFUNDED);
+  });
+
   it.each([PaymentStatus.CANCELLED, PaymentStatus.REFUNDED])('failed reconciliation cannot resurrect %s payment', async (status) => {
     const orderStatus = status === PaymentStatus.CANCELLED ? OrderStatus.CANCELLED : OrderStatus.REFUNDED;
     const { order, payment } = await fixture(orderStatus, status);

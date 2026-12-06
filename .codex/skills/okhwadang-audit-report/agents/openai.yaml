@@ -1,0 +1,4 @@
+interface:
+  display_name: "옥화당 조사 6 결과 보고"
+  short_description: "조사 결과와 남은 항목을 집계하고 다음 조사 대상을 정합니다"
+  default_prompt: "$okhwadang-audit-report 옥화당 조사 결과와 다음 조사 대상을 정리해줘."

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { handleApiError } from '@/utils/error';
 import { isSafeUrl } from '@/utils/url';
@@ -113,7 +113,7 @@ export default function LoginForm({ redirect }: LoginFormProps) {
         </FormField>
 
         <div className="flex justify-end">
-          <span className="text-xs text-muted-foreground cursor-not-allowed">{localMessage('auth.forgotPassword')}</span>
+          <Link href="/forgot-password" className="editorial-link text-xs">{localMessage('auth.forgotPassword')}</Link>
         </div>
 
         <Button type="submit" variant="black" className="w-full" disabled={isSubmitting}>

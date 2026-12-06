@@ -6,6 +6,7 @@ import { useCatalogQueryParams } from '@/components/shared/hooks/useCatalogQuery
 import SegmentedOptionGroup from '@/components/shared/ui/SegmentedOptionGroup';
 import { Button } from '@/components/ui/button';
 import FilterSidebar from './FilterSidebar';
+import { findCategoryPath } from '@/utils/categoryTree';
 import type { Category } from '@/lib/api';
 import type { AttributeFilterGroup } from '@/lib/attributeFilterOptions';
 
@@ -24,9 +25,7 @@ export default function MobileFilterBar({ categories, filterGroups }: MobileFilt
     { label: tCommon('all'), value: -1 },
     ...rootCategories.map((category) => ({ label: category.name, value: Number(category.id) })),
   ];
-  const activeRootCategory = rootCategories.find((category) =>
-    categoryId === Number(category.id) || category.children?.some((child) => Number(child.id) === categoryId),
-  );
+  const [activeRootCategory] = findCategoryPath(rootCategories, categoryId);
 
   return (
     <div>

@@ -3,6 +3,10 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { NotFoundException, BadRequestException, ConflictException, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
 import { PaymentsService } from '../payments.service';
+import { AdminOrdersService } from '../../admin/admin-orders.service';
+import { MembershipService } from '../../membership/membership.service';
+import { MessageNotificationService } from '../../notification/message-notification.service';
+import { MessageEffectOutboxService } from '../../notification/message-effect-outbox.service';
 import { IdempotencyService } from '../../../common/services/idempotency.service';
 import { Payment, PaymentStatus, PaymentMethod, PaymentGatewayType } from '../entities/payment.entity';
 import { PaymentWebhookEvent } from '../entities/payment-webhook-event.entity';
@@ -121,6 +125,7 @@ describe('MockPaymentAdapter', () => {
 
 describe('PaymentsService', () => {
   let service: PaymentsService;
+  let adminOrders: AdminOrdersService;
 
   const mockPaymentRepo = {
     findOne: jest.fn(),
@@ -249,6 +254,10 @@ describe('PaymentsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentsService,
+        AdminOrdersService,
+        { provide: MembershipService, useValue: {} },
+        { provide: MessageNotificationService, useValue: {} },
+        { provide: MessageEffectOutboxService, useValue: {} },
         {
           provide: IdempotencyService,
           useValue: {
@@ -306,6 +315,7 @@ describe('PaymentsService', () => {
     }).compile();
 
     service = module.get<PaymentsService>(PaymentsService);
+    adminOrders = module.get(AdminOrdersService);
   });
 
   describe('prepare()', () => {
@@ -1190,6 +1200,68 @@ describe('PaymentsService', () => {
         }),
       });
     });
+
+  describe('admin refund of a cancelled order with a confirmed payment', () => {
+    it.each([
+      ['first attempt', false],
+      ['retry after the post-gateway transaction fails', true],
+    ] as const)('%s: stores matching statuses without replaying cancellation effects', async (_name, failFirstCommit) => {
+      let order = makeOrder({ status: OrderStatus.CANCELLED, pointsUsed: 100 });
+      let payment = makePayment({
+        order,
+        status: PaymentStatus.CONFIRMED,
+        paymentKey: 'pay_refund',
+        rawResponse: { gatewayConfirmationSucceeded: true, reconciliationRequired: true },
+      });
+      const cancelledAt = new Date();
+      mockDefaultGateway.cancel.mockResolvedValue({ cancelledAt, rawResponse: { refund: true } });
+      mockOrderRepo.findOne.mockImplementation(async () => ({ ...order }));
+      mockPaymentRepo.findOne.mockImplementation(async () => ({ ...payment }));
+      const manager = makeTransactionManager();
+      let failCommit = failFirstCommit;
+      mockDataSource.transaction.mockImplementation(async (work) => {
+        const orderInTx = { ...order };
+        const paymentInTx = { ...payment };
+        manager.findOne.mockImplementation(async (entity) => entity === Order ? orderInTx : paymentInTx);
+        manager.update.mockImplementation(async (entity, _criteria, patch) => {
+          if (entity === Order) Object.assign(orderInTx, patch);
+          if (entity === Payment) Object.assign(paymentInTx, patch);
+        });
+        await work(manager);
+        if (failCommit) {
+          failCommit = false;
+          throw new Error('commit failed');
+        }
+        order = orderInTx;
+        payment = paymentInTx;
+      });
+
+      if (failFirstCommit) {
+        await expect(adminOrders.updateStatus(1, OrderStatus.REFUNDED)).rejects.toThrow('commit failed');
+        expect(order.status).toBe(OrderStatus.CANCELLED);
+        expect(payment).toMatchObject({
+          status: PaymentStatus.REFUNDED,
+          rawResponse: { gatewayRefundSucceeded: true, reconciliationRequired: true },
+        });
+      }
+      const result = await adminOrders.updateStatus(1, OrderStatus.REFUNDED);
+
+      expect(result?.status).toBe(OrderStatus.REFUNDED);
+      expect(order.status).toBe(OrderStatus.REFUNDED);
+      expect(payment).toMatchObject({ status: PaymentStatus.REFUNDED, cancelledAt });
+      expect(mockDefaultGateway.cancel).toHaveBeenCalledTimes(1);
+      expect(mockDataSource.transaction).toHaveBeenCalledTimes(failFirstCommit ? 3 : 1);
+      expect(manager.findOne).toHaveBeenCalledWith(Order, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+      expect(manager.findOne).toHaveBeenCalledWith(Payment, { where: { orderId: 1 }, lock: { mode: 'pessimistic_write' } });
+      // First attempt: sync Payment once, then Order. On failure: marker, then local Order retry only.
+      expect(manager.update.mock.calls.map(([entity]) => entity)).toEqual(
+        failFirstCommit ? [Payment, Order, Payment, Order] : [Payment, Order],
+      );
+      expect(manager.find).not.toHaveBeenCalled();
+      expect(manager.increment).not.toHaveBeenCalled();
+      expect(mockPointsService.creditFifo).not.toHaveBeenCalled();
+    });
+  });
 
 it('cancelAdmin() persists reconciliation marker when order sync fails after gateway refund', async () => {
   const order = makeOrder({ status: OrderStatus.REFUND_REQUESTED, pointsUsed: 0 });

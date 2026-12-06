@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Script from 'next/script';
+import StorefrontAnalytics from '@/components/shared/layout/StorefrontAnalytics';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
@@ -51,8 +51,6 @@ export async function generateMetadata({
     },
   };
 }
-
-const GOOGLE_TAG_ID = 'G-ENSHH2TBSY';
 
 async function getStorefrontShellSnapshot(locale: string) {
   try {
@@ -128,19 +126,7 @@ export default async function LocaleLayout({
     <html lang={safeLocale} data-theme={initialTheme} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: foucScript }} />
-        <Script
-          async
-          src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_TAG_ID}`}
-          strategy="afterInteractive"
-        />
-        <Script id="google-tag" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${GOOGLE_TAG_ID}');
-          `}
-        </Script>
+        <StorefrontAnalytics />
         {shellSnapshot.themeStyle ? <style>{shellSnapshot.themeStyle}</style> : null}
       </head>
       <body>

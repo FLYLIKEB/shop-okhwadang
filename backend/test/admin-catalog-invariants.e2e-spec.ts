@@ -242,6 +242,40 @@ describe('admin catalog invariants (MySQL)', () => {
     if (app) await app.close();
   });
 
+  it('preserves reserved stock when an admin edits product and option descriptions', async () => {
+    const productId = await product({ stock: 10, options: [{ name: 'size', value: 'small', stock: 10 }] });
+    const option = await db.getRepository(ProductOption).findOneByOrFail({ productId });
+    const optionId = Number(option.id);
+    const workflow = app.get(OrderCreationWorkflowService);
+    await db.transaction((manager) => workflow.validateAndReserveStock(manager, { items: [
+      { productId, quantity: 1 }, { productId, productOptionId: optionId, quantity: 2 },
+    ] }));
+    await commands.update(productId, {
+      description: 'Updated after reservation', options: [{ id: optionId, name: 'size', value: 'compact' }],
+    });
+    expect((await db.getRepository(Product).findOneByOrFail({ id: productId })).stock).toBe(9);
+    expect(await db.getRepository(ProductOption).findOneByOrFail({ id: optionId })).toMatchObject({ stock: 8, value: 'compact' });
+    await expect(commands.update(productId, { stock: 15, expectedStock: 10 })).rejects.toMatchObject({ status: 409 });
+    await expect(commands.update(productId, { options: [
+      { id: optionId, name: 'size', value: 'compact', stock: 15, expectedStock: 10 },
+    ] })).rejects.toMatchObject({ status: 409 });
+    expect((await db.getRepository(Product).findOneByOrFail({ id: productId })).stock).toBe(9);
+    expect((await db.getRepository(ProductOption).findOneByOrFail({ id: optionId })).stock).toBe(8);
+  });
+
+  it('includes third-level products in the root filter but not in a sibling branch', async () => {
+    const root = await category();
+    const middle = await category(root);
+    const leaf = await category(middle);
+    const sibling = await category(root);
+    const productId = await product({ categoryId: leaf, isVisibleKo: true });
+    for (const categoryId of [root, middle, leaf]) {
+      const result = await queries.findAll({ categoryId });
+      expect(result.items.map((item) => Number(item.id))).toEqual([productId]);
+    }
+    expect((await queries.findAll({ categoryId: sibling })).total).toBe(0);
+  });
+
   it('retains cart and order option FKs through a rename and rejects referenced deletion', async () => {
     const productId = await product({ options: [{ name: '용량', value: '100ml', stock: 2 }] });
     const option = await db.getRepository(ProductOption).findOneByOrFail({ productId });

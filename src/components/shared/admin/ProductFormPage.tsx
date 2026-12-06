@@ -628,6 +628,11 @@ function ProductAttributesSection({
   );
 }
 
+function stockPatch(stock: number, original?: number) {
+  if (original === undefined) return { stock };
+  return stock === original ? {} : { stock, expectedStock: original };
+}
+
 export default function ProductFormPage({ mode, product }: ProductFormPageProps) {
   const t = useTranslations('admin.productForm');
   const router = useRouter();
@@ -638,6 +643,9 @@ export default function ProductFormPage({ mode, product }: ProductFormPageProps)
     Record<string, ProductAttributeValueOption[]>
   >({});
   const hadNoticeInfo = product?.noticeInfo != null;
+  // Keep the snapshot that populated the form, not a later refresh of the props.
+  const [originalStock] = useState(product?.stock);
+  const [originalOptions] = useState<ProductOptionDraft[]>(() => product?.options?.map((option) => ({ ...option })) ?? []);
   const [form, setForm] = useState<ProductFormData>({
     categoryId: product?.category?.id != null ? String(product.category.id) : '',
     name: product?.name ?? '',
@@ -664,14 +672,7 @@ export default function ProductFormPage({ mode, product }: ProductFormPageProps)
     })) ?? [],
     detailImages:
       product?.detailImages?.map((img) => ({ url: img.url, alt: img.alt ?? undefined })) ?? [],
-    options:
-      product?.options?.map((o) => ({
-        id: o.id,
-        name: o.name,
-        value: o.value,
-        priceAdjustment: o.priceAdjustment,
-        stock: o.stock,
-      })) ?? [],
+    options: originalOptions,
     attributes:
       product?.attributes?.map((attr) => ({
         attributeTypeId: String(attr.attributeTypeId),
@@ -768,7 +769,7 @@ export default function ProductFormPage({ mode, product }: ProductFormPageProps)
         salePrice: form.salePrice ? Number(form.salePrice) : mode === 'edit' ? null : undefined,
         priceUsd: priceUsd ? Number(priceUsd) : null,
         salePriceUsd: salePriceUsd ? Number(salePriceUsd) : null,
-        stock: Number(form.stock),
+        ...stockPatch(Number(form.stock), mode === 'edit' ? originalStock : undefined),
         sku: form.sku.trim() ? form.sku : mode === 'edit' ? null : undefined,
         status: form.status,
         isFeatured: form.isFeatured,
@@ -792,14 +793,16 @@ export default function ProductFormPage({ mode, product }: ProductFormPageProps)
           alt: img.alt,
           sortOrder: index,
         })),
-        options: form.options
+        options: mode === 'edit' && form.options === originalOptions ? undefined : form.options
           .filter((option) => option.name.trim() && option.value.trim())
           .map((option, index) => ({
             id: option.id,
             name: option.name.trim(),
             value: option.value.trim(),
             priceAdjustment: Number(option.priceAdjustment) || 0,
-            stock: Number(option.stock) || 0,
+            ...stockPatch(Number(option.stock) || 0, originalOptions.find((original) => option.id != null
+              ? original.id === option.id
+              : original.name === option.name.trim() && original.value === option.value.trim())?.stock),
             sortOrder: index,
           })),
         attributes: form.attributes

@@ -1,0 +1,4 @@
+interface:
+  display_name: "옥화당 전수조사"
+  short_description: "옥화당 전수조사를 단계별로 실행하고 완료된 항목은 제외합니다"
+  default_prompt: "$okhwadang-audit 옥화당 사이트의 미조사 항목부터 전수조사를 이어가줘."

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-if [ "${CI:-}" = "true" ] || [ "${OMX_SKIP_BOOTSTRAP_HOOK:-}" = "1" ]; then
+if [ "${CI:-}" = "true" ] || [ "${OKHWADANG_SKIP_BOOTSTRAP_HOOK:-}" = "1" ]; then
   exit 0
 fi
 
@@ -12,7 +12,7 @@ if [ -z "$PROJECT_ROOT" ]; then
 fi
 
 BOOTSTRAP_SCRIPT="$PROJECT_ROOT/scripts/worktree-bootstrap.sh"
-SENTINEL_FILE="$PROJECT_ROOT/.omx/.worktree_bootstrap_done"
+SENTINEL_FILE="$PROJECT_ROOT/.local/okhwadang/.worktree_bootstrap_done"
 
 if [ ! -x "$BOOTSTRAP_SCRIPT" ]; then
   exit 0

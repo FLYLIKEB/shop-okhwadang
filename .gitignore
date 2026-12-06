@@ -47,7 +47,7 @@ coverage/
 marketing.md
 .vercel
 docs/infrastructure/s3-cloudfront-cdn.md
-.omx/
+.local/okhwadang/
 .codex/*
 !.codex/agents/
 !.codex/agents/**
@@ -68,5 +68,7 @@ docs/infrastructure/s3-cloudfront-cdn.md
 # Keep exam-prep drafts out of the project repo; historical tracked copies were removed.
 docs/중간고사_*.md
 
-# Local OMX pruning experiment scratch
-scripts/prune-omx-state.test.mjs
+
+# Local runtime/agent state
+.omx-state-locks*.json
+backend/uploads/

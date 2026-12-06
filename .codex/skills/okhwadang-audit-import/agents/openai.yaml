@@ -1,0 +1,4 @@
+interface:
+  display_name: "옥화당 조사 2 기록 이관"
+  short_description: "기존 조사 증거를 이관하고 재사용 가능한 결과를 구분합니다"
+  default_prompt: "$okhwadang-audit-import 기존 옥화당 조사 결과를 이관하고 제외할 항목을 정리해줘."

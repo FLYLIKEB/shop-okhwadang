@@ -1,0 +1,4 @@
+interface:
+  display_name: "옥화당 조사 3 자동 검사"
+  short_description: "기존 자동 검사를 실행하고 실패와 환경 문제를 구분합니다"
+  default_prompt: "$okhwadang-audit-baseline 옥화당 자동 검사 기준선을 확보해줘."
