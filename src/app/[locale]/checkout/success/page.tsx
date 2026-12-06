@@ -134,31 +134,49 @@ function CheckoutSuccessContent({ locale }: { locale: Locale }) {
           { headers: { 'Idempotency-Key': idempotencyKey } },
         );
 
-    confirmPromise
-      .then(async (result) => {
-        toast.success(toastMessage('paymentComplete'));
-        clearCheckoutState();
+    const completeOrder = async (
+      guest: Pick<GuestConfirmPaymentResponse, 'orderId' | 'orderNumber' | 'guestAccessToken' | 'guestAccessTokenExpiresAt'> | null,
+    ) => {
+      toast.success(toastMessage('paymentComplete'));
+      clearCheckoutState();
 
-        if (isGuestConfirmResponse(result)) {
-          sessionStorage.setItem(
-            SESSION_KEYS.GUEST_ORDER_CONTEXT,
-            JSON.stringify({
-              orderId: result.orderId,
-              orderNumber: result.orderNumber,
-              guestAccessToken: result.guestAccessToken,
-              guestAccessTokenExpiresAt: result.guestAccessTokenExpiresAt,
-            }),
-          );
+      if (guest) {
+        sessionStorage.setItem(
+          SESSION_KEYS.GUEST_ORDER_CONTEXT,
+          JSON.stringify({
+            orderId: guest.orderId,
+            orderNumber: guest.orderNumber,
+            guestAccessToken: guest.guestAccessToken,
+            guestAccessTokenExpiresAt: guest.guestAccessTokenExpiresAt,
+          }),
+        );
+      }
+
+      await refetch();
+      router.replace(
+        guest
+          ? `/${locale}/order/complete?orderId=${guest.orderId}&orderNumber=${guest.orderNumber}&flow=guest`
+          : `/${locale}/order/complete?orderId=${ctx.orderId}&orderNumber=${ctx.orderNumber}`,
+      );
+    };
+
+    confirmPromise
+      .then((result) => completeOrder(isGuestConfirmResponse(result) ? result : null))
+      .catch((err: unknown) => {
+        // Eximbay는 status_url(서버 통지)로 먼저 승인될 수 있다 → 브라우저 confirm은 409. 이미 결제된 주문이므로 완료로 이동.
+        // 서버 통지 경로는 비회원 토큰을 회전하지 않으므로 기존 토큰이 유효하다.
+        if (isEximbayReturn && err instanceof ApiHttpError && err.status === 409) {
+          void completeOrder(ctx.guestAccessToken
+            ? {
+                orderId: ctx.orderId,
+                orderNumber: ctx.orderNumber,
+                guestAccessToken: ctx.guestAccessToken,
+                guestAccessTokenExpiresAt: ctx.guestAccessTokenExpiresAt ?? '',
+              }
+            : null);
+          return;
         }
 
-        await refetch();
-        router.replace(
-          isGuestConfirmResponse(result)
-            ? `/${locale}/order/complete?orderId=${result.orderId}&orderNumber=${result.orderNumber}&flow=guest`
-            : `/${locale}/order/complete?orderId=${ctx.orderId}&orderNumber=${ctx.orderNumber}`,
-        );
-      })
-      .catch((err: unknown) => {
         if (ctx.guestAccessToken && err instanceof ApiHttpError && err.status === 401) {
           clearCheckoutState();
           sessionStorage.removeItem(SESSION_KEYS.GUEST_ORDER_CONTEXT);

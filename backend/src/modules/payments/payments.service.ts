@@ -23,6 +23,7 @@ import { PaymentWebhookEvent, PaymentWebhookResult } from './entities/payment-we
 import { Refund } from './entities/refund.entity';
 import { Shipping } from './entities/shipping.entity';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
+import { User } from '../users/entities/user.entity';
 import { PointsService } from '../points/points.service';
 import { PaymentGateway } from './interfaces/payment-gateway.interface';
 import { PreparePaymentDto } from './dto/prepare-payment.dto';
@@ -301,6 +302,11 @@ export class PaymentsService {
         totalUsd: order.totalUsd == null ? undefined : Number(order.totalUsd),
         pricingKrwPerUsd: order.pricingKrwPerUsd == null ? undefined : Number(order.pricingKrwPerUsd),
         gatewayName: effectiveGatewayName,
+        buyerName: order.recipientName,
+        buyerEmail: order.guestEmailNormalized
+          ?? (order.userId
+            ? (await manager.findOne(User, { where: { id: order.userId }, select: ['id', 'email'] }))?.email
+            : undefined),
       };
     });
 
@@ -343,6 +349,8 @@ export class PaymentsService {
       totalUsd: prepared.totalUsd,
       pricingKrwPerUsd: prepared.pricingKrwPerUsd,
       orderNumber: prepared.orderNumber,
+      buyerName: prepared.buyerName,
+      buyerEmail: prepared.buyerEmail,
       // A payment is one immutable provider attempt. Client idempotency keys
       // protect API replay only and must not produce additional Stripe intents.
       idempotencyKey: prepared.gatewayName === 'stripe'
@@ -478,6 +486,10 @@ export class PaymentsService {
       (manager, response) => this.idempotencyService.complete(manager, operation.id, operation.leaseOwner!, response),
       { id: operation.id, scope: `member:${userId}` },
     );
+  }
+
+  async confirmFromEximbayStatus(data: string): Promise<void> {
+    await this.paymentConfirmationService.confirmFromEximbayStatus(data);
   }
 
   async reconcileConfirmedPayment(orderId: number): Promise<void> {

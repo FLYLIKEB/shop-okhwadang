@@ -51,6 +51,16 @@ export class PaymentsController {
   }
 
   @Public()
+  @Post('eximbay/status')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Eximbay 결제 결과 서버 통지', description: 'Eximbay status_url. 콜백 원문을 Eximbay verify/retrieve로 검증 후 승인합니다.' })
+  async eximbayStatus(@Req() request: Request & { rawBody?: Buffer }): Promise<string> {
+    // verify API는 Eximbay가 보낸 원문 그대로를 요구하므로 파싱된 body가 아닌 rawBody를 쓴다
+    await this.paymentsService.confirmFromEximbayStatus(request.rawBody?.toString('utf8') ?? '');
+    return 'rescode=0000&resmsg=Success';
+  }
+
+  @Public()
   @Post('webhook/:provider')
   @HttpCode(200)
   @ApiOperation({ summary: '결제 웹훅', description: 'PG사로부터 결제 상태 변경 웹훅을 수신합니다.' })

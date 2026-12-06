@@ -67,6 +67,24 @@ describe('EximbayPaymentAdapter', () => {
     expect(JSON.parse(result.gatewayPayload!.settings as string)).toEqual(readyBody.settings);
   });
 
+  it('prepare()는 status_url을 프론트 /api 프록시 경로로, 구매자 이름/이메일을 주문 정보로 보낸다', async () => {
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ rescode: '0000', fgkey: 'FG' }),
+    } as Response);
+
+    await makeAdapter().prepare('7', 1000, {
+      locale: 'en', orderNumber: 'ORD-7', buyerName: 'Jane Doe', buyerEmail: 'jane@example.com',
+    });
+    await makeAdapter().prepare('8', 1000, { locale: 'en', orderNumber: 'ORD-8' });
+
+    const withBuyer = JSON.parse(fetchMock.mock.calls[0][1]!.body as string);
+    expect(withBuyer.url.status_url).toBe('http://localhost:5173/api/payments/eximbay/status');
+    expect(withBuyer.buyer).toEqual({ name: 'Jane Doe', email: 'jane@example.com' });
+    const fallback = JSON.parse(fetchMock.mock.calls[1][1]!.body as string);
+    expect(fallback.buyer).toEqual({ name: 'order_8', email: 'order-8@okhwadang.local' });
+  });
+
   it('EXIMBAY_LANG 미설정 시 retrieve/cancel에 lang=EN을 보낸다 (빈 값은 Eximbay가 거부)', async () => {
     const fetchMock = jest.spyOn(global, 'fetch')
       .mockResolvedValueOnce({ ok: true, json: async () => ({ rescode: '0000' }) } as Response)

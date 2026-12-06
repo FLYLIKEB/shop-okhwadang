@@ -217,4 +217,23 @@ describe('CheckoutSuccessPage guest coverage', () => {
     expect(screen.getByText(uiMessages.checkoutResult.confirmFailedTitle)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: uiMessages.checkoutResult.backToCart })).toBeInTheDocument();
   });
+
+  it('Eximbay 복귀 시 서버 통지로 이미 승인되어 409면 비회원 주문 완료로 이동한다', async () => {
+    mockSearchParams = new URLSearchParams('rescode=0000&order_id=GUEST-001&transaction_id=TX-1');
+    sessionStorage.setItem(SESSION_KEYS.EXIMBAY_CONTEXT, JSON.stringify(guestContext));
+    mockGuestConfirm.mockRejectedValue(new ApiHttpError('이미 승인된 결제입니다.', 409));
+
+    await act(async () => {
+      render(<CheckoutSuccessPage params={makeParams()} />);
+    });
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/ko/order/complete?orderId=2&orderNumber=GUEST-001&flow=guest');
+    });
+    expect(JSON.parse(sessionStorage.getItem(SESSION_KEYS.GUEST_ORDER_CONTEXT) ?? '{}')).toMatchObject({
+      orderId: 2,
+      guestAccessToken: 'guest-token-1',
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 });
