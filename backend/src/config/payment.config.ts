@@ -37,7 +37,6 @@ export interface PaymentConfig {
   eximbay: {
     merchantId: string;
     apiKey: string;
-    secretKey: string;
     apiBaseUrl: string;
     jsSdkUrl: string;
     webhookSecret: string;
@@ -111,9 +110,8 @@ export function createPaymentConfig(env: NodeJS.ProcessEnv = process.env): Payme
     eximbay: {
       merchantId: env.EXIMBAY_MERCHANT_ID ?? '',
       apiKey: env.EXIMBAY_API_KEY ?? '',
-      secretKey: env.EXIMBAY_SECRET_KEY ?? '',
       apiBaseUrl: (env.EXIMBAY_API_BASE_URL ?? 'https://api-test.eximbay.com').replace(/\/$/, ''),
-      jsSdkUrl: env.EXIMBAY_JS_SDK_URL ?? 'https://api-test.eximbay.com/v1/javascriptSDK.js',
+      jsSdkUrl: env.EXIMBAY_JS_SDK_URL ?? 'https://api-test.eximbay.com/v3/javascriptSDK.js',
       webhookSecret: env.EXIMBAY_WEBHOOK_SECRET ?? '',
       currency: (env.EXIMBAY_CURRENCY ?? 'KRW').trim().toUpperCase(),
       lang: (env.EXIMBAY_LANG ?? '').trim().toUpperCase(),

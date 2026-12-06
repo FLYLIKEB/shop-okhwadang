@@ -30,7 +30,6 @@ const makeFullEnv = (): NodeJS.ProcessEnv => ({
   PAYPAL_CLIENT_SECRET: 'paypal-secret',
   EXIMBAY_MERCHANT_ID: 'eximbay-mid',
   EXIMBAY_API_KEY: 'eximbay-api-key',
-  EXIMBAY_SECRET_KEY: 'eximbay-secret',
 });
 
 describe('validateEnv', () => {

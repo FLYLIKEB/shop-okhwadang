@@ -101,16 +101,14 @@ describe('createPaymentConfig — 프로덕션 Mock 차단', () => {
       PAYMENT_GATEWAY: 'eximbay',
       EXIMBAY_MERCHANT_ID: 'eximbay-mid',
       EXIMBAY_API_KEY: 'eximbay-api-key',
-      EXIMBAY_SECRET_KEY: 'eximbay-secret',
     });
 
     expect(config.gateway).toBe('eximbay');
     expect(config.eximbay).toMatchObject({
       merchantId: 'eximbay-mid',
       apiKey: 'eximbay-api-key',
-      secretKey: 'eximbay-secret',
       apiBaseUrl: 'https://api-test.eximbay.com',
-      jsSdkUrl: 'https://api-test.eximbay.com/v1/javascriptSDK.js',
+      jsSdkUrl: 'https://api-test.eximbay.com/v3/javascriptSDK.js',
     });
   });
 });

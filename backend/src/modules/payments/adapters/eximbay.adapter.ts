@@ -72,7 +72,6 @@ export class EximbayPaymentAdapter implements PaymentGateway {
   private readonly logger = new Logger(EximbayPaymentAdapter.name);
   private readonly merchantId: string;
   private readonly apiKey: string;
-  private readonly secretKey: string;
   private readonly apiBaseUrl: string;
   private readonly jsSdkUrl: string;
   private readonly webhookSecret: string;
@@ -86,7 +85,6 @@ export class EximbayPaymentAdapter implements PaymentGateway {
   constructor(@Inject(PAYMENT_CONFIG) config: PaymentConfig) {
     this.merchantId = config.eximbay.merchantId;
     this.apiKey = config.eximbay.apiKey;
-    this.secretKey = config.eximbay.secretKey;
     this.apiBaseUrl = config.eximbay.apiBaseUrl;
     this.jsSdkUrl = config.eximbay.jsSdkUrl;
     this.webhookSecret = config.eximbay.webhookSecret;
@@ -122,9 +120,12 @@ export class EximbayPaymentAdapter implements PaymentGateway {
         email: `order-${orderId}@okhwadang.local`,
       },
       url: {
-        return_url: `${this.frontendUrl}/${locale}/checkout/success`,
+        // Eximbay는 결과를 return_url로 form POST 한다 → 프론트 route가 GET 성공 페이지로 303 변환
+        return_url: `${this.frontendUrl}/${locale}/checkout/eximbay/return`,
         status_url: `${this.backendUrl}/payments/webhook/eximbay`,
       },
+      // R = 현재 창 리다이렉트 (기본 P = 팝업). SDK 호출 파라미터와 동일해야 fgkey가 맞는다.
+      settings: { display_type: 'R' },
     };
 
     const body = await this.eximbayFetch<EximbayReadyResponse>('/v1/payments/ready', payload);
@@ -147,6 +148,7 @@ export class EximbayPaymentAdapter implements PaymentGateway {
         merchant: JSON.stringify(payload.merchant),
         buyer: JSON.stringify(payload.buyer),
         url: JSON.stringify(payload.url),
+        settings: JSON.stringify(payload.settings),
       },
     };
   }
@@ -238,7 +240,7 @@ export class EximbayPaymentAdapter implements PaymentGateway {
           currency: payment.currency ?? this.currency,
           amount: payment.amount,
           balance: payment.balance,
-          lang: this.lang,
+          lang: this.apiLang(),
         },
       },
     );
@@ -272,7 +274,7 @@ export class EximbayPaymentAdapter implements PaymentGateway {
         currency: this.currency,
         amount: providerAmount ?? this.formatAmount(amount),
         ...(transactionId ? { transaction_id: transactionId } : {}),
-        lang: this.lang,
+        lang: this.apiLang(),
       },
     });
   }
@@ -286,7 +288,7 @@ export class EximbayPaymentAdapter implements PaymentGateway {
         order_id: transactionId,
         currency: this.currency,
         amount: '1',
-        lang: this.lang,
+        lang: this.apiLang(),
       },
     });
   }
@@ -310,7 +312,7 @@ export class EximbayPaymentAdapter implements PaymentGateway {
       init: {
         method: 'POST',
         headers: {
-          Authorization: `Basic ${Buffer.from(`${this.apiKey}:${this.secretKey}`).toString('base64')}`,
+          Authorization: `Basic ${Buffer.from(`${this.apiKey}:`).toString('base64')}`,
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
@@ -323,7 +325,7 @@ export class EximbayPaymentAdapter implements PaymentGateway {
   }
 
   private ensureConfigured(): void {
-    if (!this.merchantId || !this.apiKey || !this.secretKey) {
+    if (!this.merchantId || !this.apiKey) {
       throw new BadGatewayException('Eximbay is not configured');
     }
   }
@@ -331,6 +333,11 @@ export class EximbayPaymentAdapter implements PaymentGateway {
   private resolveLang(locale: string): string {
     if (this.lang) return this.lang;
     return locale === 'ko' ? 'KR' : 'EN';
+  }
+
+  // retrieve/cancel은 payment.lang 필수(빈 값이면 REQUIRED_PARAMETER_MISSING)
+  private apiLang(): string {
+    return this.lang || 'EN';
   }
 
   private formatAmount(amount: number): string {

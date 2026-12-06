@@ -662,6 +662,7 @@ const ExternalRedirectGateway = forwardRef<PaymentGatewayHandle, PaymentGatewayP
               merchant: getGatewayPayloadObject(prepareResult, 'merchant'),
               buyer: getGatewayPayloadObject(prepareResult, 'buyer'),
               url: getGatewayPayloadObject(prepareResult, 'url'),
+              settings: getGatewayPayloadObject(prepareResult, 'settings'),
             });
           } catch {
             onError(t('externalPaymentUnavailable'));

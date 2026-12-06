@@ -52,7 +52,7 @@ export const CHECKOUT_GATEWAY_CONTRACT = {
     },
   },
   eximbay: {
-    requiredEnvKeys: ['EXIMBAY_MERCHANT_ID', 'EXIMBAY_API_KEY', 'EXIMBAY_SECRET_KEY'],
+    requiredEnvKeys: ['EXIMBAY_MERCHANT_ID', 'EXIMBAY_API_KEY'],
     csp: {
       'script-src': ['https://api-test.eximbay.com', 'https://api.eximbay.com'],
       'connect-src': [

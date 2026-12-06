@@ -609,7 +609,7 @@ describe('PaymentGateway', () => {
       availableGateways: ['eximbay', 'paypal', 'naverpay'],
       gatewayPayload: {
         fgkey: 'fgkey',
-        jsSdkUrl: 'https://api-test.eximbay.com/v1/javascriptSDK.js',
+        jsSdkUrl: 'https://api-test.eximbay.com/v3/javascriptSDK.js',
         payment: '{}',
         merchant: '{}',
         buyer: '{}',
@@ -650,7 +650,7 @@ describe('PaymentGateway', () => {
       availableGateways: ['eximbay', 'paypal', 'naverpay'],
       gatewayPayload: {
         fgkey: 'fgkey',
-        jsSdkUrl: 'https://api-test.eximbay.com/v1/javascriptSDK.js',
+        jsSdkUrl: 'https://api-test.eximbay.com/v3/javascriptSDK.js',
         payment: JSON.stringify({ order_id: 'ORDER-001' }),
         merchant: JSON.stringify({ mid: 'dummy_mid' }),
         buyer: JSON.stringify({ name: 'order_1' }),

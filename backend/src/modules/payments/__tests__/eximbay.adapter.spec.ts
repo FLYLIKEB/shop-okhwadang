@@ -9,14 +9,13 @@ const makeAdapter = () => new EximbayPaymentAdapter(createPaymentConfig({
   BACKEND_URL: 'http://localhost:3000/api',
   EXIMBAY_MERCHANT_ID: 'mid-123',
   EXIMBAY_API_KEY: 'api-key',
-  EXIMBAY_SECRET_KEY: 'secret-key',
   EXIMBAY_WEBHOOK_SECRET: 'webhook-secret',
   EXIMBAY_CURRENCY: 'KRW',
 }));
 
 describe('EximbayPaymentAdapter', () => {
   it('uses the saved USD total when preparation and confirmation run under a different provider rate', async () => {
-    const config = createPaymentConfig({ NODE_ENV: 'development', EXIMBAY_MERCHANT_ID: 'mid', EXIMBAY_API_KEY: 'api', EXIMBAY_SECRET_KEY: 'secret', EXIMBAY_CURRENCY: 'USD', EXIMBAY_KRW_PER_USD: '1500' });
+    const config = createPaymentConfig({ NODE_ENV: 'development', EXIMBAY_MERCHANT_ID: 'mid', EXIMBAY_API_KEY: 'api', EXIMBAY_CURRENCY: 'USD', EXIMBAY_KRW_PER_USD: '1500' });
     const adapter = new EximbayPaymentAdapter(config);
     const fetchMock = jest.spyOn(global, 'fetch')
       .mockResolvedValueOnce({ ok: true, json: async () => ({ rescode: '0000', fgkey: 'FG' }) } as Response)
@@ -49,13 +48,16 @@ describe('EximbayPaymentAdapter', () => {
       providerCurrency: 'KRW',
       gatewayPayload: expect.objectContaining({
         fgkey: 'FGKEY-1',
-        jsSdkUrl: 'https://api-test.eximbay.com/v1/javascriptSDK.js',
+        jsSdkUrl: 'https://api-test.eximbay.com/v3/javascriptSDK.js',
       }),
     });
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api-test.eximbay.com/v1/payments/ready',
       expect.objectContaining({ method: 'POST' }),
     );
+    // Eximbay Basic auth = base64("API_KEY:") — 비밀번호 없음 (secret 붙이면 EC1000)
+    const headers = fetchMock.mock.calls[0][1]!.headers as Record<string, string>;
+    expect(headers.Authorization).toBe(`Basic ${Buffer.from('api-key:').toString('base64')}`);
   });
 
   it('confirm()은 callback data를 verify/retrieve로 서버 검증하고 transaction_id를 paymentKey로 반환한다', async () => {
