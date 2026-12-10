@@ -82,8 +82,8 @@
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | — | 이전 미리보기용 설정. 체크아웃 위젯은 서버 prepare 응답의 `clientKey`를 사용 |
 | `NEXT_PUBLIC_TOSS_PAYMENT_VARIANT_KEY` | `DEFAULT` | 상점 결제 UI 키. 비어 있으면 SDK 기본값 사용. 변경 후 Vercel 재빌드 필요 |
 | `NEXT_PUBLIC_TOSS_AGREEMENT_VARIANT_KEY` | 기본 국문 UI | 상점 약관 UI 키. 비어 있으면 SDK에 키를 전달하지 않음. 변경 후 Vercel 재빌드 필요 |
-| `TOSS_CLIENT_KEY` | — | 백엔드가 결제 준비 응답으로 전달하는 Toss 결제위젯 클라이언트 키 |
-| `TOSS_SECRET_KEY` | — | Toss 승인·취소 API 시크릿 키. 클라이언트 키와 같은 상점 키 쌍을 사용 |
+| `TOSS_CLIENT_KEY` | — | 백엔드가 결제 준비 응답으로 전달하는 Toss 결제위젯 클라이언트 키. 계약 완료 전에는 이 상점의 테스트 키(`test_gck_…`), 계약·카드사 심사 후 라이브 키(`live_gck_…`) |
+| `TOSS_SECRET_KEY` | — | Toss 승인·취소 API 시크릿 키. 클라이언트 키와 같은 상점·같은 단계 키를 사용해야 하며(test_gck_/test_gsk_, live_gck_/live_gsk_), 섞이면 프로덕션 env 검증이 배포를 중단시킨다 |
 | `PAYMENT_GATEWAY` | `mock` | 백엔드 기본 PG 어댑터 (`mock`/`toss`/`stripe`/`inicis`/`paypal`/`eximbay`). `mock`은 프로덕션 차단 |
 | `PAYPAL_CLIENT_ID` | — | PayPal REST API client ID (프로덕션 체크아웃 필수) |
 | `PAYPAL_CLIENT_SECRET` | — | PayPal REST API client secret (프로덕션 체크아웃 필수) |
