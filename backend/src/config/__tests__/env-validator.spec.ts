@@ -18,8 +18,8 @@ const makeFullEnv = (): NodeJS.ProcessEnv => ({
   MESSAGE_PROVIDER: 'solapi',
   RESEND_API_KEY: 're_abc123',
   PAYMENT_GATEWAY: 'toss',
-  TOSS_CLIENT_KEY: 'test_gck_docs',
-  TOSS_SECRET_KEY: 'test_gsk_docs',
+  TOSS_CLIENT_KEY: 'test_gck_sample',
+  TOSS_SECRET_KEY: 'test_gsk_sample',
   STORAGE_PROVIDER: 's3',
   AWS_S3_BUCKET_NAME: 'okhwadang-assets',
   AWS_REGION: 'ap-northeast-2',
@@ -167,6 +167,48 @@ describe('validateEnv', () => {
     const errorKeys = errors.map((e) => e.key);
     expect(errorKeys).toContain('RESEND_API_KEY');
     expect(errorKeys).toContain('JWT_SECRET');
+  });
+
+  it('상점 계약 전 테스트 키로는 프로덕션 검증을 통과한다', () => {
+    const env = makeFullEnv();
+    env.CHECKOUT_ENABLED_GATEWAYS = 'toss';
+    env.TOSS_CLIENT_KEY = 'test_gck_sample';
+    env.TOSS_SECRET_KEY = 'test_gsk_sample';
+
+    expect(validateEnv(env)).toEqual([]);
+  });
+
+  it('문서 예제용 공개 키는 프로덕션 배포를 막는다', () => {
+    const env = makeFullEnv();
+    env.CHECKOUT_ENABLED_GATEWAYS = 'toss';
+    env.TOSS_CLIENT_KEY = 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm';
+    env.TOSS_SECRET_KEY = 'test_gsk_docs_OaPz8L5KdmQXkzRz3y47BMw6';
+
+    const errors = validateEnv(env);
+    expect(errors.map((error) => error.key)).toEqual(
+      expect.arrayContaining(['TOSS_CLIENT_KEY', 'TOSS_SECRET_KEY']),
+    );
+    expect(errors.find((error) => error.key === 'TOSS_CLIENT_KEY')?.reason).toContain('tgen_docs');
+  });
+
+  it('클라이언트 키와 시크릿 키의 환경(test/live)이 섞이면 배포를 막는다', () => {
+    const env = makeFullEnv();
+    env.CHECKOUT_ENABLED_GATEWAYS = 'toss';
+    env.TOSS_CLIENT_KEY = 'test_gck_sample';
+    env.TOSS_SECRET_KEY = 'live_gsk_sample';
+
+    expect(validateEnv(env).map((error) => error.key)).toEqual(
+      expect.arrayContaining(['TOSS_CLIENT_KEY', 'TOSS_SECRET_KEY']),
+    );
+  });
+
+  it('토스 체크아웃이 꺼져 있으면 토스 키 단계는 검증하지 않는다', () => {
+    const env = makeFullEnv();
+    env.CHECKOUT_ENABLED_GATEWAYS = 'paypal,eximbay';
+    env.TOSS_CLIENT_KEY = 'test_gck_docs_docs';
+    env.TOSS_SECRET_KEY = 'test_gsk_docs_docs';
+
+    expect(validateEnv(env).map((error) => error.key)).not.toContain('TOSS_CLIENT_KEY');
   });
 
   it('REQUIRED_PROD_ENV_KEYS에 있는 모든 키를 검증', () => {

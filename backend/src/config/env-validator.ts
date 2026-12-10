@@ -11,6 +11,7 @@ import {
   isCheckoutGatewayName,
 } from './checkout-gateway-contract';
 import { validateStripeExchangeRate } from '../modules/payments/stripe-money.policy';
+import { getTossKeyStageIssues } from './toss-key-mode';
 
 export const REQUIRED_PROD_ENV_KEYS = [
   'NODE_ENV',
@@ -92,6 +93,11 @@ export function validateEnv(env: NodeJS.ProcessEnv = process.env): EnvValidation
       errors.push({ key, reason: '값이 없거나 비어 있습니다' });
     }
   }
+  const requiredCheckoutEnvKeys: string[] = getRequiredCheckoutEnvKeys(env);
+  if (requiredCheckoutEnvKeys.includes('TOSS_CLIENT_KEY')) {
+    errors.push(...getTossKeyStageIssues(env.TOSS_CLIENT_KEY, env.TOSS_SECRET_KEY));
+  }
+
   if ((env.PAYMENT_GATEWAY ?? '').trim().toLowerCase() === 'stripe') {
     for (const key of [
       'STRIPE_SECRET_KEY',
