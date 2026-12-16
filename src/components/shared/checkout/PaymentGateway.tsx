@@ -252,7 +252,9 @@ const TossPaymentGateway = forwardRef<PaymentGatewayHandle, PaymentGatewayProps>
           const widgets = tossPayments.widgets({ customerKey: customerKey === 'ANONYMOUS' ? ANONYMOUS : customerKey });
           await widgets.setAmount({ currency: 'KRW', value: latestProps.current.amount });
           if (cancelled) return;
-          const paymentVariant = process.env.NEXT_PUBLIC_TOSS_PAYMENT_VARIANT_KEY?.trim();
+          const paymentVariant = clientKey.startsWith('test_gck_')
+            ? 'OKHWADANG_TEST'
+            : process.env.NEXT_PUBLIC_TOSS_PAYMENT_VARIANT_KEY?.trim();
           const agreementVariant = process.env.NEXT_PUBLIC_TOSS_AGREEMENT_VARIANT_KEY?.trim();
           paymentMethodWidget = await widgets.renderPaymentMethods({
             selector: '#toss-payment-methods',

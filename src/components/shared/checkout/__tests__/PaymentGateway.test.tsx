@@ -181,7 +181,7 @@ describe('PaymentGateway', () => {
     expect(mockTossRequestPayment).not.toHaveBeenCalled();
   });
 
-  it('omits unset variant keys and uses configured keys on a new widget', async () => {
+  it('pins the review UI for test widgets and preserves live and agreement settings', async () => {
     const { loadTossPayments } = await import('@tosspayments/tosspayments-sdk');
     const sdk = await loadTossPayments('fixture');
     const widgets = sdk.widgets({ customerKey: 'member-key' });
@@ -189,12 +189,17 @@ describe('PaymentGateway', () => {
     const prepared: PreparePaymentResponse = { paymentId: 1, orderId: 1, orderNumber: 'ORDER-001', amount: 50000, gateway: 'toss', clientKey: 'test_gck_fixture' };
     const { unmount } = render(<PaymentGateway prepareResult={prepared} locale="ko" {...baseProps} />);
     await act(async () => {});
-    expect(widgets.renderPaymentMethods).toHaveBeenCalledWith({ selector: '#toss-payment-methods' });
+    expect(widgets.renderPaymentMethods).toHaveBeenCalledWith({ selector: '#toss-payment-methods', variantKey: 'OKHWADANG_TEST' });
     expect(widgets.renderAgreement).toHaveBeenCalledWith({ selector: '#toss-payment-agreement' });
     unmount();
-    vi.stubEnv('NEXT_PUBLIC_TOSS_PAYMENT_VARIANT_KEY', 'SHOP');
+    vi.stubEnv('NEXT_PUBLIC_TOSS_PAYMENT_VARIANT_KEY', 'DEFAULT');
     vi.stubEnv('NEXT_PUBLIC_TOSS_AGREEMENT_VARIANT_KEY', 'TERMS');
-    render(<PaymentGateway prepareResult={prepared} locale="ko" {...baseProps} />);
+    const review = render(<PaymentGateway prepareResult={prepared} locale="ko" {...baseProps} />);
+    await act(async () => {});
+    expect(widgets.renderPaymentMethods).toHaveBeenLastCalledWith({ selector: '#toss-payment-methods', variantKey: 'OKHWADANG_TEST' });
+    review.unmount();
+    vi.stubEnv('NEXT_PUBLIC_TOSS_PAYMENT_VARIANT_KEY', 'SHOP');
+    render(<PaymentGateway prepareResult={{ ...prepared, clientKey: 'live_gck_fixture' }} locale="ko" {...baseProps} />);
     await act(async () => {});
     expect(widgets.renderPaymentMethods).toHaveBeenLastCalledWith({ selector: '#toss-payment-methods', variantKey: 'SHOP' });
     expect(widgets.renderAgreement).toHaveBeenLastCalledWith({ selector: '#toss-payment-agreement', variantKey: 'TERMS' });

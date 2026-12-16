@@ -11,9 +11,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: production-backend
+  cancel-in-progress: false
+
 jobs:
   deploy-backend:
     name: Deploy Backend to EC2
+    if: github.ref == 'refs/heads/main'
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
@@ -25,36 +30,30 @@ jobs:
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
-      - name: EC2에 배포
+      - name: 토스 설정 사전 검증
+        working-directory: /app/shop-okhwadang/shop-okhwadang/backend
         env:
           BACKEND_ENV_PRODUCTION: ${{ secrets.BACKEND_ENV_PRODUCTION }}
+          OKHWADANG_TOSS_CLIENT_KEY: ${{ secrets.OKHWADANG_TOSS_CLIENT_KEY }}
+          OKHWADANG_TOSS_SECRET_KEY: ${{ secrets.OKHWADANG_TOSS_SECRET_KEY }}
+        run: |
+          set +x
+          node "$GITHUB_WORKSPACE/backend/scripts/toss-env.cjs" check >/dev/null 2>&1 || {
+            echo "토스 설정 검증 또는 저장 실패. 배포를 중단합니다."
+            exit 1
+          }
+
+      - name: 코드 동기화 및 빌드
+        working-directory: /app/shop-okhwadang/shop-okhwadang/backend
         run: |
           set -e
-
-          cd /app/shop-okhwadang/shop-okhwadang/backend
-
-          # ------------------------------------------------------------------
-          # 1. 코드 동기화
-          # ------------------------------------------------------------------
           git fetch origin main
-          git reset --hard origin/main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git reset --hard "$GITHUB_SHA"
 
-          # ------------------------------------------------------------------
-          # 2. 환경변수 확인 — 기본은 EC2 내부 .env / keys/ 를 신뢰한다.
-          #    단, BACKEND_ENV_PRODUCTION secret 이 있으면 self-hosted
-          #    runner 내부에서 원격 .env 를 복원한다. 로컬 수정은
-          #    scripts/remote-env-sync.sh set-secret 로 반영한다.
-          # ------------------------------------------------------------------
-          if [ -n "${BACKEND_ENV_PRODUCTION:-}" ]; then
-            printf '%s' "$BACKEND_ENV_PRODUCTION" > .env
-            chmod 600 .env
-            echo "BACKEND_ENV_PRODUCTION secret → backend/.env 복원 완료"
-          fi
-
-          [ -f .env ] || { echo "ERROR: backend/.env 가 원격에 없습니다. remote-env-sync.sh push 로 먼저 업로드하세요." >&2; exit 1; }
           [ -f keys/jwt-private.pem ] || { echo "ERROR: keys/jwt-private.pem 가 원격에 없습니다." >&2; exit 1; }
           [ -f keys/jwt-public.pem ] || { echo "ERROR: keys/jwt-public.pem 가 원격에 없습니다." >&2; exit 1; }
-          chmod 600 .env keys/jwt-private.pem keys/jwt-public.pem
+          chmod 600 keys/jwt-private.pem keys/jwt-public.pem
 
           # ------------------------------------------------------------------
           # 2-1. 필수 env 키 존재 여부 사전 검증
@@ -70,12 +69,6 @@ jobs:
           done
           if [ -n "$MISSING_KEYS" ]; then
             echo "ERROR: backend/.env 에 다음 필수 키가 없거나 비어 있습니다:${MISSING_KEYS}" >&2
-            if [ -n "${BACKEND_ENV_PRODUCTION:-}" ]; then
-              echo "       BACKEND_ENV_PRODUCTION secret 기준 검증에 실패했습니다." >&2
-              echo "       scripts/remote-env-sync.sh set-secret 로 GitHub Secret 을 업데이트한 후 재배포하세요." >&2
-            else
-              echo "       scripts/remote-env-sync.sh push 로 EC2 .env 를 업데이트한 후 재배포하세요." >&2
-            fi
             exit 1
           fi
           echo "필수 env 키 검증 통과"
@@ -94,14 +87,31 @@ jobs:
           # 변수로 확장될 수 있다. Node 프로세스가 dotenv를 직접 읽게 해
           # 자격증명 원문을 보존하고, PM2에는 비밀값을 shell 환경으로 넘기지 않는다.
           # 실패 시 배포 중지 (set -e 덕분에 자동으로 스크립트 중단)
-          NODE_ENV=production DOTENV_CONFIG_PATH=.env NODE_OPTIONS=--require=dotenv/config npm run preflight:prod
-          NODE_ENV=production DOTENV_CONFIG_PATH=.env NODE_OPTIONS=--require=dotenv/config npm run migration:run:prod
+          NODE_ENV=production DOTENV_CONFIG_PATH=.env NODE_OPTIONS=--require=dotenv/config npm run preflight:prod >/dev/null 2>&1
+          NODE_ENV=production DOTENV_CONFIG_PATH=.env NODE_OPTIONS=--require=dotenv/config npm run migration:run:prod >/dev/null 2>&1
 
           # ------------------------------------------------------------------
           # 5. 불필요한 devDependencies 정리 (디스크 절약)
           # ------------------------------------------------------------------
           npm prune --omit=dev
 
+      - name: 토스 설정 재검증 및 원자적 교체
+        working-directory: /app/shop-okhwadang/shop-okhwadang/backend
+        env:
+          BACKEND_ENV_PRODUCTION: ${{ secrets.BACKEND_ENV_PRODUCTION }}
+          OKHWADANG_TOSS_CLIENT_KEY: ${{ secrets.OKHWADANG_TOSS_CLIENT_KEY }}
+          OKHWADANG_TOSS_SECRET_KEY: ${{ secrets.OKHWADANG_TOSS_SECRET_KEY }}
+        run: |
+          set +x
+          node "$GITHUB_WORKSPACE/backend/scripts/toss-env.cjs" apply >/dev/null 2>&1 || {
+            echo "토스 설정 검증 또는 저장 실패. 배포를 중단합니다."
+            exit 1
+          }
+
+      - name: 서비스 재시작 및 확인
+        working-directory: /app/shop-okhwadang/shop-okhwadang/backend
+        run: |
+          set -e
           # ------------------------------------------------------------------
           # 6. PM2 서비스 재시작
           # ------------------------------------------------------------------
@@ -125,10 +135,9 @@ jobs:
               echo "烟雾测试通过"
               exit 0
             fi
-            echo "尝试 $i/6: health status=$STATUS body=$BODY — 10초 후 재시도..."
+            echo "尝试 $i/6: health status=$STATUS — 10초 후 재시도..."
           done
 
           # 6회 시도 모두 실패
           echo "烟雾测试 실패 (health status=$STATUS)"
-          pm2 logs commerce --lines 30 --nostream
           exit 1
