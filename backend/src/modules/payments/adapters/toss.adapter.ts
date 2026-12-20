@@ -12,6 +12,7 @@ import { PAYMENT_CONFIG, PaymentConfig } from '../../../config/payment.config';
 import { requestPaymentJson } from '../payment-http.util';
 import { verifyPaymentHmacSha256 } from '../payment-hmac.util';
 import { PaymentMethod } from '../entities/payment.entity';
+import { classifyTossKeyStage } from '../../../config/toss-key-mode';
 
 @Injectable()
 export class TossPaymentAdapter implements PaymentGateway {
@@ -27,6 +28,26 @@ export class TossPaymentAdapter implements PaymentGateway {
   ) {
     this.secretKey = config.toss.secretKey;
     this.clientKey = config.toss.clientKey;
+    this.logKeyStage();
+  }
+
+  /**
+   * 상점 계약 전에는 테스트 키로 동작하는 것이 정상이므로 기동을 막지는 않고 단계만 남긴다.
+   * 문서 예제용 공개 키는 운영 환경검증(env-validator)에서 이미 배포를 막는다.
+   */
+  private logKeyStage(): void {
+    const stages = [classifyTossKeyStage(this.clientKey), classifyTossKeyStage(this.secretKey)];
+    if (stages.includes('docs-test')) {
+      this.logger.error(
+        'Toss 결제 키가 문서 예제용 공개 키(상점 tgen_docs)입니다. 상점관리자 > 개발자센터에서 이 상점의 API 키를 설정해야 합니다.',
+      );
+      return;
+    }
+    if (stages.includes('test')) {
+      this.logger.warn(
+        'Toss 결제 키가 테스트 키입니다 — 결제 흐름만 검증되고 실제 승인·정산은 되지 않습니다. 계약 완료 후 라이브 키로 교체하세요.',
+      );
+    }
   }
 
   private get authHeader(): string {

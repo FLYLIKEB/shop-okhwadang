@@ -71,7 +71,7 @@ nslookup -type=TXT _dmarc.ockhwadang.com
 - `SITE_URL=https://ockhwadang.com`
 - `NEXT_PUBLIC_CHECKOUT_ENABLED_GATEWAYS=toss,paypal,eximbay`
 - `CHECKOUT_ENABLED_GATEWAYS=toss,paypal,eximbay` (한국어는 Toss 결제위젯만 노출; 단일 소스는 `backend/src/config/checkout-gateway-contract.ts`)
-- `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`는 운영 배포 전에 문서용 테스트 키에서 실제 상점의 주문서형 키 쌍으로 교체
+- `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`는 운영 배포 전에 문서용 테스트 키에서 이 상점의 키로 교체한다. 계약 완료 전에는 상점 테스트 키(`test_gck_…` / `test_gsk_…`)만 발급되므로 테스트 키를 넣고, 계약 완료·카드사 심사 후에 라이브 키(`live_gck_…` / `live_gsk_…`)로 교체한다. 체크아웃 위젯 키는 백엔드 prepare 응답이 내려주므로 키 교체는 백엔드 env 교체·재시작만으로 반영된다(Vercel 재빌드 불필요). 문서용 공개 키(`test_gck_docs_…`)는 프로덕션 env 검증에서 차단된다.
 
 ## 배포 구조
 

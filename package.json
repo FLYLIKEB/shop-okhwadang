@@ -19,6 +19,7 @@
     "test:e2e": "bash scripts/test.sh e2e",
     "test:stop": "bash scripts/test-stop.sh",
     "test:rtk": "bash scripts/setup-rtk.sh -- bash scripts/test.sh",
+    "check:toss-key": "node scripts/check-toss-key-stage.mjs",
     "review:graph": "bash scripts/review-graph.sh",
     "dev:local": "concurrently \"cd backend && npm run start:dev\" \"next dev --turbopack -p 5173\"",
     "lint": "eslint . --max-warnings 0"
