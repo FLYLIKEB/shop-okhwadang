@@ -75,7 +75,7 @@ interface AddressSearchFieldsProps {
   required?: boolean;
 }
 
-const POSTCODE_SCRIPT_SRC = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+const POSTCODE_SCRIPT_SRC = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
 const POSTCODE_SCRIPT_SELECTOR = 'script[data-daum-postcode]';
 
 function getPostcodeNamespace(): PostcodeNamespace | undefined {
