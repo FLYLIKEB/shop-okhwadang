@@ -55,12 +55,12 @@ describe('AddressSearchFields', () => {
     delete (window as TestPostcodeWindow).daum;
   });
 
-  it('loads the Daum postcode script and keeps search disabled until ready', () => {
+  it('loads the Kakao postcode script from the kakaocdn domain and keeps search disabled until ready', () => {
     renderFields();
 
     expect(document.querySelector('script[data-daum-postcode]')).toHaveAttribute(
       'src',
-      'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js',
+      'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js',
     );
     expect(screen.getByRole('button', { name: '주소 검색' })).toBeDisabled();
   });

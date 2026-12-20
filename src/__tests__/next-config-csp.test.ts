@@ -89,7 +89,12 @@ describe('Next.js CSP headers', () => {
   it('allows the Kakao postcode script and embedded search frame', async () => {
     const { directives } = await loadNextConfigSnapshot();
 
-    expect(directives['script-src']).toContain('https://t1.daumcdn.net');
+    expect(directives['script-src']).toContain('https://t1.kakaocdn.net');
+    expect(directives['connect-src']).toContain('https://t1.kakaocdn.net');
+    expect(directives['img-src']).toContain('https://t1.kakaocdn.net');
+    expect(directives['script-src']).not.toContain('https://t1.daumcdn.net');
+    expect(directives['connect-src']).not.toContain('https://t1.daumcdn.net');
+    expect(directives['img-src']).not.toContain('https://t1.daumcdn.net');
     expect(directives['frame-src']).toContain('https://postcode.map.daum.net');
     expect(directives['frame-src']).toContain('https://postcode.map.kakao.com');
     expect(directives['frame-src']).toContain('http://postcode.map.kakao.com');
